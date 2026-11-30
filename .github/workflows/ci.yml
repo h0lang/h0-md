@@ -1,0 +1,57 @@
+name: h0-md CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  linux-x64:
+    name: Linux x64 (Build + CommonMark Tests + Benchmark)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: h0lang/h0
+          path: _h0
+      - name: Build static Linux x64 CommonMark binary (zero external deps)
+        run: |
+          chmod +x _h0/h0 _h0/bootstrap/seed/h0-linux-x64
+          _h0/h0 build src/h0-md.h0 -o h0-md
+          ls -lh h0-md
+      - name: Run CommonMark correctness tests
+        run: bash tests/test-commonmark.sh ./h0-md
+      - name: Run benchmark
+        run: bash bench/run.sh ./h0-md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h0-md-linux-x64
+          path: h0-md
+
+  windows-x64:
+    name: Windows x64 (Build + CommonMark Tests)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: h0lang/h0
+          path: _h0
+      - name: Build standalone Windows PE CommonMark binary
+        shell: cmd
+        run: _h0\h0.cmd build src\h0-md.h0 -o h0-md.exe
+      - name: Verify native Windows CommonMark rendering
+        shell: pwsh
+        run: |
+          "# Hello **H0**`n" | Set-Content -NoNewline in.md
+          $p = Start-Process -FilePath .\h0-md.exe -RedirectStandardInput in.md -RedirectStandardOutput out.html -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "h0-md.exe failed" }
+          $html = (Get-Content out.html -Raw).Trim()
+          if ($html -ne "<h1>Hello <strong>H0</strong></h1>") { throw "unexpected HTML: $html" }
+          Write-Host "Windows h0-md.exe PASSED ($((Get-Item h0-md.exe).Length) bytes)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h0-md-windows-x64
+          path: h0-md.exe
