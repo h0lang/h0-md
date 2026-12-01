@@ -3,7 +3,7 @@ set -euo pipefail
 BIN="${1:-./h0-md}"
 
 python3 - "$BIN" <<'PY'
-import subprocess, sys
+import os, subprocess, sys, tempfile
 H0 = sys.argv[1]
 tests = [
     ("# Heading 1\n", "<h1>Heading 1</h1>\n"),
@@ -15,9 +15,14 @@ tests = [
     ("Entity: &copy; &amp; &#65;\n", "<p>Entity: © &amp; A</p>\n"),
     ("Ref [link][id]\n\n[id]: https://github.com/h0lang/h0\n", "<p>Ref <a href=\"https://github.com/h0lang/h0\">link</a></p>\n"),
 ]
-for i, (md, exp) in enumerate(tests, 1):
-    got = subprocess.check_output([H0], input=md.encode("utf-8")).decode("utf-8")
-    assert got == exp, f"Case {i} mismatch:\n  got={got!r}\n  exp={exp!r}"
-    print(f"  [PASS] CommonMark case {i}")
-print(f"ALL {len(tests)}/{len(tests)} COMMONMARK TESTS PASSED!")
+with tempfile.TemporaryDirectory() as td:
+    for i, (md, exp) in enumerate(tests, 1):
+        got = subprocess.check_output([H0], input=md.encode("utf-8")).decode("utf-8")
+        assert got == exp, f"stdin case {i} mismatch:\n  got={got!r}\n  exp={exp!r}"
+        f = os.path.join(td, f"c{i}.md")
+        open(f, "wb").write(md.encode("utf-8"))
+        got_f = subprocess.check_output([H0, f]).decode("utf-8")
+        assert got_f == exp, f"file arg case {i} mismatch:\n  got={got_f!r}\n  exp={exp!r}"
+        print(f"  [PASS] CommonMark case {i} (stdin + file)")
+print(f"ALL {len(tests)}/{len(tests)} COMMONMARK TESTS PASSED (stdin & [FILE])!")
 PY
