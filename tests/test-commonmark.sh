@@ -24,5 +24,13 @@ with tempfile.TemporaryDirectory() as td:
         got_f = subprocess.check_output([H0, f]).decode("utf-8")
         assert got_f == exp, f"file arg case {i} mismatch:\n  got={got_f!r}\n  exp={exp!r}"
         print(f"  [PASS] CommonMark case {i} (stdin + file)")
+    for name, adv in [
+        ("deep-quote-2500", ("> " * 2500 + "ok\n").encode()),
+        ("quad-brack-50k", ("[" * 50000 + "]\n").encode()),
+        ("quad-comment-25k", ("<!-- " * 25000 + ">\n").encode()),
+    ]:
+        r = subprocess.run([H0], input=adv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
+        assert r.returncode == 0, f"{name} failed rc={r.returncode}"
+        print(f"  [PASS] adversarial {name}")
 print(f"ALL {len(tests)}/{len(tests)} COMMONMARK TESTS PASSED (stdin & [FILE])!")
 PY

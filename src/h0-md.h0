@@ -4,5 +4,5 @@
 # std/markdown-unicode.h0 and std/markdown-unicode-data.h0 before building.
 # Usage: h0-md [FILE] (reads UTF-8 CommonMark from FILE or stdin and emits HTML).
 0 aM4096 b:a4	1a ?Eb수.2 cM65560 ?O!bOAbEb-수	1AEb1EBa0	45( d:m0	65536 ?!d.2 .:md_read	dc65536	0 ) d:md_read_file	Va0b ?!d.2 e\!d16 f\B8e0 g\B8e8 h\!fg i:md_document	hc Y:m1	f+g1 Y:m1	d16 i
-4-md_read"b e\!+ad-cd f:rd	e ?OEf수>f-cd( Y:m1	ac .2 ) ?<f-cd( g\!a+df h:md_document	gb Y:m1	ac .h ) ?>c9223372036854775807( Y:m1	ac .2 ) gSc1 h:m0	g ?!h( Y:m1	ac .2 ) i\!ac j\!hg Y:b2	ij Y:m1	ac :md_read	hbgc
-1-md_read_file'a b:결	a0 ?Eb수.0 c:옮	b0	2 ?Ec수( Y:디	b .0 ) d:옮	b0	0 ?d( Y:디	b .0 ) e:m0	+c1 ?!e( Y:디	b .0 ) f0 W<fc( g-cf ?>g1048576 g1048576 h\!+efg i:닷	bh ?O!i>ig( Y:디	b Y:m1	e+c1 .0 ) +fi ) Y:디	b j:m0	16 ?!j( Y:m1	e+c1 .0 ) k\!j16 \Q8k0e \Q8k8c j
+4-md_read"b e\!+ad-cd f:rd	e ?OEf수>f-cd( Y:m1	ac .2 ) ?<f-cd( g\!a+df h:md_document	gb Y:m1	ac .h ) ?Gc67108864( Y:m1	ac .2 ) gSc1 h:m0	g ?!h( Y:m1	ac .2 ) i\!ac j\!hg Y:b2	ij Y:m1	ac :md_read	hbgc
+1-md_read_file'a b:결	a0 ?Eb수.0 c:옮	b0	2 ?OEc수>c67108864( Y:디	b .0 ) d:옮	b0	0 ?d( Y:디	b .0 ) e:m0	+c1 ?!e( Y:디	b .0 ) f0 W<fc( g-cf ?>g1048576 g1048576 h\!+efg i:닷	bh ?O!i>ig( Y:디	b Y:m1	e+c1 .0 ) +fi ) Y:디	b j:m0	16 ?!j( Y:m1	e+c1 .0 ) k\!j16 \Q8k0e \Q8k8c j
