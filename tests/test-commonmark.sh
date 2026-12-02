@@ -7,6 +7,9 @@ import os, subprocess, sys, tempfile
 H0 = sys.argv[1]
 tests = [
     ("# Heading 1\n", "<h1>Heading 1</h1>\n"),
+    ("\ufeff# Release notes\n\nBuild **verified**.\n", "<h1>Release notes</h1>\n<p>Build <strong>verified</strong>.</p>\n"),
+    ("\ufeff", ""),
+    ("A\ufeffB\n", "<p>A\ufeffB</p>\n"),
     ("Hello **bold** and *italic* and `code`.\n", "<p>Hello <strong>bold</strong> and <em>italic</em> and <code>code</code>.</p>\n"),
     ("- one\n- two\n- three\n", "<ul>\n<li>one</li>\n<li>two</li>\n<li>three</li>\n</ul>\n"),
     ("[H0](https://h0lang.com \"Project H0\")\n", "<p><a href=\"https://h0lang.com\" title=\"Project H0\">H0</a></p>\n"),
