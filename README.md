@@ -20,8 +20,8 @@ Tested against the official **CommonMark 0.31.2 `spec.json` (652 test cases)** a
 | Metric | **h0-md** *(Pure H0)* | **`cmark 0.31.1`** *(`--unsafe`, C)* | **`marked`** *(Node.js v22)* |
 | --- | ---: | ---: | ---: |
 | **CommonMark 0.31.2 spec (`spec.json`)** | **609 / 652 (93.4%)** | 652 / 652 *(100%)* | — *(JS/GFM)* |
-| **Cold start (15 B Markdown)** | **0.32 ms** *(**560 KB** RSS)* | 0.65 ms *(2.0× · 1.36 MB)* | 404.81 ms *(1,265× · 45.7 MB)* |
-| **2.20 MiB document render** | **619.4 ms** *(3.6 MiB/s)* | 476.5 ms *(4.6 MiB/s · 0.77×)* | 385.9 ms *(5.7 MiB/s · 0.62×)* |
+| **Cold start (15 B Markdown)** | **0.32 ms** *(**560 KB** RSS)* | 0.65 ms *(2.0×, 1.36 MB)* | 404.81 ms *(1,265×, 45.7 MB)* |
+| **2.20 MiB document render** | **619.4 ms** *(3.6 MiB/s)* | 476.5 ms *(4.6 MiB/s, 0.77×)* | 385.9 ms *(5.7 MiB/s, 0.62×)* |
 | **Peak memory on 2.20 MiB doc (RSS)** | **2.48 MB** *(2,536 KB)* | 34.78 MB *(**14.0× more RAM**)* | 45.70 MB *(**18.4× more RAM**)* |
 | **Standalone binary / runtime** | **141.2 KB static ELF** | 162.8 KB dynamic (+libc) | ~100+ MB Node + npm |
 | **External dependencies** | **0** | glibc | Node.js + npm |
@@ -33,6 +33,16 @@ Tested against the official **CommonMark 0.31.2 `spec.json` (652 test cases)** a
 > Reproduce with one command: `bash bench/run.sh ./h0-md`
 
 ---
+
+## Convert a Markdown file
+
+Install from the [Debian or Ubuntu x64 package](https://github.com/h0lang/h0/releases/tag/v0.1.1) or the [Windows Scoop bucket](https://github.com/h0lang/scoop-h0). Save a file named `release.md` containing `# Release notes` and a paragraph of your choice. Run:
+
+```sh
+h0-md release.md > release.html
+```
+
+The generated file begins with `<h1>Release notes</h1>`. Open it in a browser or pass it to the next step of your build.
 
 ## Build & Run (Zero External Dependencies)
 
