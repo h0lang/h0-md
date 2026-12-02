@@ -1,0 +1,152 @@
+name: H0 Snapshot CI
+run-name: H0 snapshot ${{ inputs.merge_sha }}
+'on':
+  workflow_dispatch:
+    inputs:
+      merge_sha:
+        description: Exact immutable merge commit to test
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  linux-x64:
+    name: Linux x64 (Build + CommonMark Tests + Benchmark)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - name: Validate immutable commit input
+      shell: pwsh
+      env:
+        H0_SNAPSHOT_SHA: ${{ inputs.merge_sha }}
+      run: |
+        if ($env:H0_SNAPSHOT_SHA -cnotmatch '\A[0-9a-fA-F]{40}\z') {
+          throw 'merge_sha must be a full hexadecimal commit SHA'
+        }
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.merge_sha }}
+        path: source
+        persist-credentials: false
+    - name: Verify checked-out snapshot
+      working-directory: source
+      shell: pwsh
+      env:
+        H0_SNAPSHOT_SHA: ${{ inputs.merge_sha }}
+        H0_SNAPSHOT_BASE: ${{ github.sha }}
+      run: |
+        if ((git rev-parse HEAD) -ine $env:H0_SNAPSHOT_SHA) {
+          throw 'Checked-out commit differs from merge_sha'
+        }
+        $parents = @()
+        $commitHeaders = git cat-file -p HEAD
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect immutable commit' }
+        foreach ($line in $commitHeaders) {
+          if ($line -eq '') { break }
+          if ($line -cmatch '^parent ([0-9a-f]{40})$') { $parents += $Matches[1] }
+        }
+        if ($parents.Count -ne 2 -or $parents[0] -ine $env:H0_SNAPSHOT_BASE) {
+          throw 'Snapshot must be a two-parent merge based on the workflow source commit'
+        }
+    - name: Checkout pinned H0 self-hosted compiler
+      uses: actions/checkout@v4
+      with:
+        repository: h0lang/h0
+        ref: 40773e91093de4433e61536b7ca5fa45a6f19289
+        path: _h0
+        persist-credentials: false
+    - name: Verify pinned compiler checkout
+      working-directory: _h0
+      shell: pwsh
+      run: |
+        if ((git rev-parse HEAD) -cne '40773e91093de4433e61536b7ca5fa45a6f19289') {
+          throw 'Compiler checkout differs from the trusted pin'
+        }
+    - name: Build static Linux x64 CommonMark binary (zero external deps)
+      working-directory: source
+      run: |
+        chmod +x ../_h0/h0 ../_h0/bootstrap/seed/h0-linux-x64
+        ../_h0/h0 build src/h0-md.h0 -o h0-md
+        ls -lh h0-md
+    - name: Run CommonMark correctness tests (stdin + file arg)
+      working-directory: source
+      run: bash tests/test-commonmark.sh ./h0-md
+    - name: Run benchmark
+      working-directory: source
+      run: bash bench/run.sh ./h0-md
+    - uses: actions/upload-artifact@v4
+      with:
+        name: h0-md-linux-x64
+        path: source/h0-md
+  windows-x64:
+    name: Windows x64 (Build + CommonMark Tests)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+    - name: Validate immutable commit input
+      shell: pwsh
+      env:
+        H0_SNAPSHOT_SHA: ${{ inputs.merge_sha }}
+      run: |
+        if ($env:H0_SNAPSHOT_SHA -cnotmatch '\A[0-9a-fA-F]{40}\z') {
+          throw 'merge_sha must be a full hexadecimal commit SHA'
+        }
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.merge_sha }}
+        path: source
+        persist-credentials: false
+    - name: Verify checked-out snapshot
+      working-directory: source
+      shell: pwsh
+      env:
+        H0_SNAPSHOT_SHA: ${{ inputs.merge_sha }}
+        H0_SNAPSHOT_BASE: ${{ github.sha }}
+      run: |
+        if ((git rev-parse HEAD) -ine $env:H0_SNAPSHOT_SHA) {
+          throw 'Checked-out commit differs from merge_sha'
+        }
+        $parents = @()
+        $commitHeaders = git cat-file -p HEAD
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect immutable commit' }
+        foreach ($line in $commitHeaders) {
+          if ($line -eq '') { break }
+          if ($line -cmatch '^parent ([0-9a-f]{40})$') { $parents += $Matches[1] }
+        }
+        if ($parents.Count -ne 2 -or $parents[0] -ine $env:H0_SNAPSHOT_BASE) {
+          throw 'Snapshot must be a two-parent merge based on the workflow source commit'
+        }
+    - name: Checkout pinned H0 self-hosted compiler
+      uses: actions/checkout@v4
+      with:
+        repository: h0lang/h0
+        ref: 40773e91093de4433e61536b7ca5fa45a6f19289
+        path: _h0
+        persist-credentials: false
+    - name: Verify pinned compiler checkout
+      working-directory: _h0
+      shell: pwsh
+      run: |
+        if ((git rev-parse HEAD) -cne '40773e91093de4433e61536b7ca5fa45a6f19289') {
+          throw 'Compiler checkout differs from the trusted pin'
+        }
+    - name: Build standalone Windows PE CommonMark binary
+      working-directory: source
+      shell: cmd
+      run: ..\_h0\h0.cmd build src\h0-md.h0 -o h0-md.exe
+    - name: Verify native Windows CommonMark rendering (file arg + stdin)
+      working-directory: source
+      shell: pwsh
+      run: |
+        "# Hello **H0**`n" | Set-Content -NoNewline in.md
+        $htmlFile = (.\h0-md.exe in.md | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $htmlFile -ne "<h1>Hello <strong>H0</strong></h1>") { throw "file arg unexpected HTML: $htmlFile" }
+        $p = Start-Process -FilePath .\h0-md.exe -RedirectStandardInput in.md -RedirectStandardOutput out.html -NoNewWindow -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "h0-md.exe stdin failed" }
+        $html = (Get-Content out.html -Raw).Trim()
+        if ($html -ne "<h1>Hello <strong>H0</strong></h1>") { throw "stdin unexpected HTML: $html" }
+        Write-Host "Windows h0-md.exe PASSED ($((Get-Item h0-md.exe).Length) bytes)"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: h0-md-windows-x64
+        path: source/h0-md.exe

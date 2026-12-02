@@ -7,16 +7,25 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   linux-x64:
     name: Linux x64 (Build + CommonMark Tests + Benchmark)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: h0lang/h0
+          ref: 40773e91093de4433e61536b7ca5fa45a6f19289
           path: _h0
+          persist-credentials: false
       - name: Build static Linux x64 CommonMark binary (zero external deps)
         run: |
           chmod +x _h0/h0 _h0/bootstrap/seed/h0-linux-x64
@@ -34,12 +43,18 @@ jobs:
   windows-x64:
     name: Windows x64 (Build + CommonMark Tests)
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: h0lang/h0
+          ref: 40773e91093de4433e61536b7ca5fa45a6f19289
           path: _h0
+          persist-credentials: false
       - name: Build standalone Windows PE CommonMark binary
         shell: cmd
         run: _h0\h0.cmd build src\h0-md.h0 -o h0-md.exe
@@ -48,7 +63,7 @@ jobs:
         run: |
           "# Hello **H0**`n" | Set-Content -NoNewline in.md
           $htmlFile = (.\h0-md.exe in.md | Out-String).Trim()
-          if ($htmlFile -ne "<h1>Hello <strong>H0</strong></h1>") { throw "file arg unexpected HTML: $htmlFile" }
+          if ($LASTEXITCODE -ne 0 -or $htmlFile -ne "<h1>Hello <strong>H0</strong></h1>") { throw "file arg unexpected HTML: $htmlFile" }
           $p = Start-Process -FilePath .\h0-md.exe -RedirectStandardInput in.md -RedirectStandardOutput out.html -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "h0-md.exe stdin failed" }
           $html = (Get-Content out.html -Raw).Trim()
