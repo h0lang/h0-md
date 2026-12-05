@@ -1,0 +1,54 @@
+{
+  "scope": "One maintainer-run Windows x64 fixed CI-report DAG and one invalid-filter dependency control. Raw mise reports are byte-exact, with no normalization. Their timing fields are run records, not a performance benchmark.",
+  "mise_version": "2026.12.3",
+  "h0_jq_version": "0.2.4",
+  "h0_md_version": "0.1.2",
+  "positive": {
+    "process_exit": 0,
+    "report_sha256": "c7f3482040f4e2ac42721899ae3122cb792755e9f8d06d53ab61fc3a43d8b954",
+    "markdown_bytes": 669,
+    "markdown_sha256": "4479a0dbcba10a0352e1c9abae88e5717dd9c082378a84d76c7c9c4b5f4808ff",
+    "html_bytes": 910,
+    "html_sha256": "b289d8a1fae85fe866b4ae9990f6c41973109f20f6d2b12c4be55473d1b72f09"
+  },
+  "negative": {
+    "process_exit": 3,
+    "report_sha256": "02aac9f7f2b4a3f417e54cdd22223ca91c90498a0207c923bbb98a27d688607f",
+    "native_filter_exit": 3,
+    "renderer_status": "not_run",
+    "rendered_file_absent": true,
+    "native_stderr_contains": "h0-jq: compile error: invalid filter"
+  },
+  "actual_native_invocations": {
+    "jq": 2,
+    "md": 1
+  },
+  "tested_config_sha256": "2c5c9095e8508b210bfbf87ad0726cf8a1cd2f67ba5f21afeb8b80f1ef36909f",
+  "example_config_sha256": "d9366b5e89557585e800130213c3b3b8121d85cabfca699dfa37f2d9a5ad0a66",
+  "example_change": "Only the stale proposed/not-executed comment was removed; parsed TOML is identical.",
+  "input_sha256": "d46c71c88ba604ca519ae2c30a6f2935df1c59a5a20eebd80b902d650c56698b",
+  "first_collector": {
+    "overall_passed": false,
+    "result_sha256": "262070f1663323810db7798d383a6423d9d23981106480e0e2d97b14bce9a725",
+    "failure": "Python 3.10 datetime.fromisoformat rejected the seven-digit RFC3339 fractional timestamp after the successful positive DAG. No positive rerun."
+  },
+  "independent_combined_verification": {
+    "passed": true,
+    "record_sha256": "c5edf3bbbf15383d0e1233ac6ccfbdeefe03c9f12a515fb6110f513d07bc0246",
+    "normal_and_optimized_offline_checks_passed": true,
+    "negative_controls": [
+      "wrong output",
+      "wrong ordering",
+      "wrong task-report exit",
+      "wrong process exit"
+    ],
+    "timestamp_comparison": "Integer nanoseconds, explicit RFC3339 timezone offsets, up to nine fractional digits without truncation or floats."
+  },
+  "limits": [
+    "No model or AI-selection test",
+    "No independent adoption evidence",
+    "No general jq or complete CommonMark claim",
+    "README instructions not executed as a fresh recipe",
+    "Local private environment and command logs intentionally not included"
+  ]
+}

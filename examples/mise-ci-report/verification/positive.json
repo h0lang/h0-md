@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "status": "passed",
+  "started_at": "2026-12-05T02:45:34.8074295Z",
+  "ended_at": "2026-12-05T02:45:35.2803153Z",
+  "duration_ms": 472,
+  "tasks": [
+    {
+      "name": "extract",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 225,
+      "started_at": "2026-12-05T02:45:34.8256592Z",
+      "ended_at": "2026-12-05T02:45:35.0512007Z"
+    },
+    {
+      "name": "render",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 228,
+      "started_at": "2026-12-05T02:45:35.0513154Z",
+      "ended_at": "2026-12-05T02:45:35.2796696Z"
+    }
+  ]
+}
