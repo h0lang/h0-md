@@ -1,0 +1,48 @@
+{
+  "scope": "Owner-run Windows x64 Beads1.3.4 embedded CLI handoff, not a task DAG or model trial.",
+  "versions": {
+    "Beads": "1.3.4",
+    "Beads_source_commit": "7ef2fd05eb0cd3bdbde051f93cfc14ccf270cdde",
+    "h0-jq": "0.2.4",
+    "h0-md": "0.1.2"
+  },
+  "raw_stdout_sha256": {
+    "version.json": "a7f2494625c31acf5b966a63ccdf8533c7470e8eb23a86f00733627a939344b2",
+    "create.json": "c086d3b1e4c751cd5df8117921dc18ee517c4043eef7c5d134cc6d7272475495",
+    "close.json": "b4a1b3d99fad352ca6e5ad4dd91d22d2d87e9c771c56686d6bc84763da610f92",
+    "show.json": "5ad3800bb9635a7e4510c761a0986d0302ac266b3d9a67973d2eb5e00b71ab5e",
+    "missing-issue.json": "f65f1a56c8ed75f706966e0d54d047d06e6fe1e4cb50855a7f92680a138754a8"
+  },
+  "actual_native_commands": {
+    "bd": 6,
+    "h0-jq": 2,
+    "h0-md": 1
+  },
+  "issue_id": "h0report-49x",
+  "lifecycle": [
+    "open",
+    "closed",
+    "show same closed ID"
+  ],
+  "body_bytes": 668,
+  "Markdown_bytes": 669,
+  "Markdown_sha256": "4479a0dbcba10a0352e1c9abae88e5717dd9c082378a84d76c7c9c4b5f4808ff",
+  "HTML_bytes": 910,
+  "HTML_sha256": "b289d8a1fae85fe866b4ae9990f6c41973109f20f6d2b12c4be55473d1b72f09",
+  "status_sha256": "55cba4bb35813b49ebc44b95a00002da823de6184c0fd3c9667a9aa06345bfe3",
+  "missing_issue_exit": 1,
+  "our_negative_downstream_invocations": 0,
+  "normal_and_optimized_offline_verification": true,
+  "wrong_expectations_rejected": [
+    "complete HTML",
+    "closed status"
+  ],
+  "independent_runtime_proof_sha256": "9c2a8f8c9e6888f562381fb55fe6e3ff35630758d2cd94307aac7cdb0c9ecbd1",
+  "limits": [
+    "No Linux/macOS/model/browser or outside adoption test",
+    "No task scheduler/DAG claim",
+    "No small-complete-stack or token/performance claim",
+    "README PowerShell block not run as a fresh recipe",
+    "No private profile/configuration/environment included"
+  ]
+}
