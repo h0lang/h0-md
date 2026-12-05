@@ -20,7 +20,7 @@ The official `mise-v2026.12.3-windows-x64.zip` transport is 95677608 bytes, SHA2
 
 `h0-ci.mise.toml` has exactly two tasks. `render` depends on `extract`; each task has a single native command. On Windows mise uses `cmd /c`, so a trailing successful command could hide the native failure. There is no trailing command in either task.
 
-The JSON `.markdown` value contains 668 UTF-8 bytes without a final line feed. `h0-jq -r` adds one line feed. Expected artifacts are the complete 669-byte `expected-report.md` and 910-byte `expected-report.html`; do not trim either output.
+The JSON `.markdown` value contains 668 UTF-8 bytes without a final line feed. `h0-jq -r` adds one line feed. Expected artifacts are the complete 669-byte `expected-report.md` and 910-byte `expected-report.html`; do not trim either output. The directory-scoped `.gitattributes` uses `* -text`, so ordinary Git checkout preserves the exact bytes of these fixtures, the task configuration and recorded reports even with `core.autocrlf=true`.
 
 ## Isolated execution
 
