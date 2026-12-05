@@ -1,0 +1,10 @@
+min_version = "2026.12.3"
+
+[tasks.extract]
+description = "Extract the complete public H0 CI Markdown field"
+run = 'h0-jq.exe -r "%H0_REPORT_FILTER%" ci-records.json > report.md'
+
+[tasks.render]
+description = "Render the exact extracted Markdown into a CI artifact"
+depends = ["extract"]
+run = 'h0-md.exe report.md > report.html'
