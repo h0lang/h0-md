@@ -9,7 +9,7 @@ import shutil
 import sys
 
 from winjob import run
-from drive_fixture import owned_drive_fixture, timeout_cleanup_regression
+from drive_fixture import owned_drive_fixture, timeout_cleanup_regression, reservation_regression
 
 def main():
     ap=argparse.ArgumentParser()
@@ -48,6 +48,8 @@ def main():
     for label,cmd,command_env in commands:
         with (out/(label+'.stdout.log')).open('xb') as stdout,(out/(label+'.stderr.log')).open('xb') as stderr:
             if label=='guard-tests':
+                reservation=reservation_regression(out/'drive reservation control',args.native,source/'drive_fixture.py')
+                print(json.dumps({'drive_reservation_control':reservation}),flush=True)
                 proof=timeout_cleanup_regression(out/'drive timeout control',args.native,source/'drive_fixture.py')
                 print(json.dumps({'drive_timeout_cleanup_control':proof}),flush=True)
                 with owned_drive_fixture(out/'guard test drive',args.native) as fixture:

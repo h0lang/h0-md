@@ -1,11 +1,13 @@
 """Own a disposable DOS drive alias outside the child job that exercises it."""
 from contextlib import contextmanager
 import ctypes
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 import json
 import os
 from pathlib import Path
 import sys
+import threading
 import time
 
 kernel=ctypes.WinDLL('kernel32',use_last_error=True)
@@ -15,6 +17,40 @@ kernel.QueryDosDeviceW.argtypes=[ctypes.c_wchar_p,ctypes.c_wchar_p,ctypes.c_uint
 kernel.QueryDosDeviceW.restype=ctypes.c_uint32
 kernel.DefineDosDeviceW.argtypes=[ctypes.c_uint32,ctypes.c_wchar_p,ctypes.c_wchar_p]
 kernel.DefineDosDeviceW.restype=ctypes.c_int
+kernel.CreateMutexW.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_wchar_p]
+kernel.CreateMutexW.restype=ctypes.c_void_p
+kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_uint32]
+kernel.WaitForSingleObject.restype=ctypes.c_uint32
+kernel.ReleaseMutex.argtypes=[ctypes.c_void_p]
+kernel.ReleaseMutex.restype=ctypes.c_int
+kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+kernel.CloseHandle.restype=ctypes.c_int
+MUTEX_NAME='Global\\H0AgentFieldOwnedDriveFixtureReservation-v1'
+
+@contextmanager
+def drive_reservation():
+    handle=kernel.CreateMutexW(None,False,MUTEX_NAME)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    owned=False
+    deadline=time.monotonic()+300
+    try:
+        while True:
+            result=kernel.WaitForSingleObject(handle,1000)
+            if result in (0,128):
+                owned=True
+                break
+            if result!=258:
+                raise ctypes.WinError(ctypes.get_last_error())
+            if time.monotonic()>=deadline:
+                raise RuntimeError('Another replay holds the drive reservation; no mapping allocated')
+        yield
+    finally:
+        try:
+            if owned and not kernel.ReleaseMutex(handle):
+                raise ctypes.WinError(ctypes.get_last_error())
+        finally:
+            kernel.CloseHandle(handle)
 
 def query(drive):
     buf=ctypes.create_unicode_buffer(32768)
@@ -51,22 +87,67 @@ def owned_drive_fixture(directory,native):
     original.mkdir();replacement.mkdir()
     (original/'h0-md.exe').write_bytes(Path(native).read_bytes())
     (replacement/'h0-md.exe').write_bytes(b'unverified replacement')
-    mask=kernel.GetLogicalDrives()
-    if not mask:
-        raise ctypes.WinError(ctypes.get_last_error())
-    drive=next((letter+':' for letter in 'ZYXWVUT' if not mask&(1<<(ord(letter)-ord('A')))),None)
-    if drive is None:
-        raise RuntimeError('No unused drive letter for the owned regression fixture')
-    if query(drive) is not None:
-        raise RuntimeError('Selected drive acquired another mapping; left untouched')
-    # Parent finally is installed before creation and survives termination of the child job.
-    try:
-        cleanup(drive,original,replacement) # absent-mapping control
-        define(9,drive,raw(original))
-        yield {'H0_TEST_DRIVE':drive,'H0_TEST_ORIGINAL':str(original),'H0_TEST_REPLACEMENT':str(replacement)}
-    finally:
-        proof=cleanup(drive,original,replacement)
-        (directory/'cleanup-verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+    # The same named reservation covers allocation, use and cleanup across output directories.
+    with drive_reservation():
+        mask=kernel.GetLogicalDrives()
+        if not mask:
+            raise ctypes.WinError(ctypes.get_last_error())
+        drive=next((letter+':' for letter in 'ZYXWVUT' if not mask&(1<<(ord(letter)-ord('A')))),None)
+        if drive is None:
+            raise RuntimeError('No unused drive letter for the owned regression fixture')
+        if query(drive) is not None:
+            raise RuntimeError('Selected drive acquired another mapping; left untouched')
+        # Parent finally is installed before creation and survives termination of the child job.
+        try:
+            cleanup(drive,original,replacement) # absent-mapping control
+            define(9,drive,raw(original))
+            yield {'H0_TEST_DRIVE':drive,'H0_TEST_ORIGINAL':str(original),'H0_TEST_REPLACEMENT':str(replacement)}
+        finally:
+            proof=cleanup(drive,original,replacement)
+            proof['named_reservation_held_through_cleanup']=True
+            (directory/'cleanup-verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+
+def reservation_regression(directory,native,child_script):
+    from winjob import run
+    directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=False)
+    temp=directory/'tmp';temp.mkdir()
+    env={k:v for k,v in os.environ.items() if k.upper() in ['SYSTEMROOT','WINDIR']}
+    env.update(TEMP=str(temp),TMP=str(temp))
+    with drive_reservation():
+        with (directory/'probe.stdout.log').open('xb') as out,(directory/'probe.stderr.log').open('xb') as err:
+            result=run([sys.executable,'-B',str(child_script),'--probe-reservation'],cwd=directory,
+                       env=env,stdout=out,stderr=err,timeout=10)
+    if result.returncode or result.timed_out or result.active_processes_after_cleanup:
+        raise RuntimeError('Cross-process reservation probe failed')
+    if (directory/'probe.stdout.log').read_bytes().strip()!=b'reservation-blocked':
+        raise RuntimeError('A separate process entered the held reservation')
+    barrier=threading.Barrier(2)
+    state_lock=threading.Lock()
+    state={'active':0,'maximum':0}
+    def owner(number):
+        barrier.wait(timeout=10)
+        with owned_drive_fixture(directory/('owner-'+str(number)),native) as fixture:
+            with state_lock:
+                state['active']+=1;state['maximum']=max(state['maximum'],state['active'])
+            try:
+                time.sleep(0.15)
+                if query(fixture['H0_TEST_DRIVE'])!=raw(fixture['H0_TEST_ORIGINAL']):
+                    raise RuntimeError('Concurrent owner retargeted another fixture')
+            finally:
+                with state_lock:
+                    state['active']-=1
+        return json.loads((directory/('owner-'+str(number))/'cleanup-verification.json').read_bytes())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures=[pool.submit(owner,i) for i in range(2)]
+        cleaned=[future.result() for future in futures]
+    if state['maximum']!=1 or not all(p['mapping_absent_after_cleanup'] for p in cleaned):
+        raise RuntimeError('Concurrent fixture ownership overlapped or leaked')
+    proof={'passed':True,'separate_process_blocked_by_held_named_mutex':True,
+           'probe_job':asdict(result),'concurrent_thread_owners_with_distinct_output_directories':2,
+           'maximum_simultaneous_mapping_owners':state['maximum'],'cleanup':cleaned,
+           'two_complete_SDK_replay_processes_tested':False,'native_or_model_calls':0}
+    (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+    return proof
 
 def timeout_cleanup_regression(directory,native,child_script):
     from winjob import run
@@ -78,7 +159,7 @@ def timeout_cleanup_regression(directory,native,child_script):
     with (directory/'child.stdout.log').open('xb') as out,(directory/'child.stderr.log').open('xb') as err:
         with owned_drive_fixture(directory/'drive',native) as fixture:
             result=run([sys.executable,'-B',str(child_script),'--hold-owned-drive'],cwd=directory,
-                       env=dict(env,**fixture),stdout=out,stderr=err,timeout=1)
+                       env=dict(env,**fixture),stdout=out,stderr=err,timeout=5)
     record=asdict(result)
     if not result.timed_out or result.returncode!=124 or result.active_processes_after_cleanup!=0:
         raise RuntimeError('Owned child did not reach the expected timeout and cleanup state')
@@ -92,6 +173,21 @@ def timeout_cleanup_regression(directory,native,child_script):
     return proof
 
 if __name__=='__main__':
+    if sys.argv[1:]==['--probe-reservation']:
+        handle=kernel.CreateMutexW(None,False,MUTEX_NAME)
+        if not handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            result=kernel.WaitForSingleObject(handle,0)
+            if result in (0,128):
+                kernel.ReleaseMutex(handle)
+                raise SystemExit('unexpectedly acquired the held reservation')
+            if result!=258:
+                raise ctypes.WinError(ctypes.get_last_error())
+            print('reservation-blocked',flush=True)
+        finally:
+            kernel.CloseHandle(handle)
+        raise SystemExit(0)
     if sys.argv[1:]!=['--hold-owned-drive']:
         raise SystemExit('This helper is invoked by run.py')
     drive=os.environ['H0_TEST_DRIVE'];original=os.environ['H0_TEST_ORIGINAL'];replacement=os.environ['H0_TEST_REPLACEMENT']
@@ -101,4 +197,4 @@ if __name__=='__main__':
     define(15,drive,current)
     define(9,drive,raw(replacement))
     print('replacement-mapped',flush=True)
-    time.sleep(60) # deliberately killed by the owning parent's one-second job timeout
+    time.sleep(60) # deliberately killed by the owning parent's five-second job timeout
