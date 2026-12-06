@@ -30,7 +30,7 @@ def verify(path):
             'original_Execute_renders': 4, 'loopback_HTTP_original_Handler_renders': 4,
             'pre_launch_validation_outcomes': 5, 'model_calls': 0, 'control_plane_started': False,
             'live_agent_registration_or_deployment': False, 'CommonMark_full_spec_test': False,
-            'running_child_timeout_or_cancellation_injected': False, 'external_adoption': False}
+            'running_native_timeout_or_cancellation_injected': False, 'external_adoption': False}
 
 if __name__ == '__main__':
     print(json.dumps(verify(sys.argv[1]), indent=2))

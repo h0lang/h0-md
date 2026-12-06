@@ -156,79 +156,40 @@ func TestAmbiguousNativePathsRejected(t *testing.T) {
 }
 
 func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
-	dir, _ := nativeFixture(t)
-	other := filepath.Join(t.TempDir(), "replacement")
-	if err := os.Mkdir(other, 0700); err != nil {
-		t.Fatal(err)
+	drive, dir, other := os.Getenv("H0_TEST_DRIVE"), os.Getenv("H0_TEST_ORIGINAL"), os.Getenv("H0_TEST_REPLACEMENT")
+	if len(drive) != 2 || drive[1] != ':' || !filepath.IsAbs(dir) || !filepath.IsAbs(other) {
+		t.Fatal("use run.py: the parent owns the disposable drive fixture and cleanup")
 	}
-	replacement := []byte("unverified replacement")
-	if err := os.WriteFile(filepath.Join(other, "h0-md.exe"), replacement, 0600); err != nil {
-		t.Fatal(err)
-	}
-	mask, _, err := windowsKernel32.NewProc("GetLogicalDrives").Call()
-	if mask == 0 {
-		t.Fatal(err)
-	}
-	drive := ""
-	for letter := byte('Z'); letter >= 'T'; letter-- {
-		if mask&(1<<uint(letter-'A')) == 0 {
-			drive = fmt.Sprintf("%c:", letter)
-			break
-		}
-	}
-	if drive == "" {
-		t.Fatal("no unused test drive letter")
-	}
-	subst := filepath.Join(os.Getenv("SystemRoot"), "System32", "subst.exe")
-	call := func(args ...string) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, subst, args...)
-		if out, e := cmd.CombinedOutput(); e != nil {
-			return fmt.Errorf("subst %v: %w: %s", args, e, out)
-		}
-		return nil
-	}
-	removeMapping := func() error {
+	query := func() (string, error) {
 		name, e := syscall.UTF16PtrFromString(drive)
 		if e != nil {
-			return e
+			return "", e
 		}
 		buf := make([]uint16, 32768)
 		n, _, e := windowsKernel32.NewProc("QueryDosDeviceW").Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 		if n == 0 {
-			if e == syscall.ERROR_FILE_NOT_FOUND {
-				return nil
-			}
-			return e
+			return "", e
 		}
-		raw := syscall.UTF16ToString(buf)
-		target := strings.TrimPrefix(raw, `\??\`)
-		if !strings.EqualFold(filepath.Clean(target), filepath.Clean(dir)) && !strings.EqualFold(filepath.Clean(target), filepath.Clean(other)) {
-			return fmt.Errorf("test drive mapping changed outside owned fixtures; left untouched")
-		}
-		rawName, e := syscall.UTF16PtrFromString(raw)
+		return syscall.UTF16ToString(buf), nil
+	}
+	define := func(flags uintptr, raw string) error {
+		name, e := syscall.UTF16PtrFromString(drive)
 		if e != nil {
 			return e
 		}
-		// Remove only this exact raw target, even if another mapping races the cleanup.
-		ok, _, e := windowsKernel32.NewProc("DefineDosDeviceW").Call(15, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(rawName)))
+		target, e := syscall.UTF16PtrFromString(raw)
+		if e != nil {
+			return e
+		}
+		ok, _, e := windowsKernel32.NewProc("DefineDosDeviceW").Call(flags, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(target)))
 		if ok == 0 {
-			return fmt.Errorf("remove exact owned mapping: %w", e)
+			return fmt.Errorf("change owned test mapping: %w", e)
 		}
 		return nil
 	}
-	defer func() {
-		if e := removeMapping(); e != nil {
-			t.Error(e)
-		}
-	}()
-	// Cleanup is installed before the first mapping attempt, including timeout failures.
-	if err := removeMapping(); err != nil {
-		t.Fatal(err)
-	} // absent-mapping control
-	if err := call(drive, dir); err != nil {
-		t.Fatal(err)
+	original, e := query()
+	if e != nil || !strings.EqualFold(original, `\??\`+dir) {
+		t.Fatalf("parent-owned original mapping not established: %v %q", e, original)
 	}
 	locked, e := lockNative(drive + `\h0-md.exe`)
 	if e != nil {
@@ -238,14 +199,14 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 	if !strings.HasPrefix(strings.ToLower(locked.Path), `\\?\volume{`) {
 		t.Fatalf("launch path is not volume-stable: %q", locked.Path)
 	}
-	if e = removeMapping(); e != nil {
+	if e = define(15, original); e != nil {
 		t.Fatal(e)
 	}
-	if e = call(drive, other); e != nil {
+	if e = define(9, `\??\`+other); e != nil {
 		t.Fatal(e)
 	}
 	actual, e := os.ReadFile(drive + `\h0-md.exe`)
-	if e != nil || string(actual) != string(replacement) {
+	if e != nil || string(actual) != "unverified replacement" {
 		t.Fatalf("drive remap not established: %v", e)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -258,4 +219,5 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 	if e != nil || string(out) != "<h1>stable</h1>\n" {
 		t.Fatalf("verified launch after drive remap: %v: %q", e, out)
 	}
+	// No child defer owns the mapping: run.py cleans it after this entire command tree exits.
 }

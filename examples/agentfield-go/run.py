@@ -9,6 +9,7 @@ import shutil
 import sys
 
 from winjob import run
+from drive_fixture import owned_drive_fixture, timeout_cleanup_regression
 
 def main():
     ap=argparse.ArgumentParser()
@@ -27,7 +28,7 @@ def main():
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=False)
     source=out/'source';source.mkdir()
     package=Path(__file__).resolve().parent
-    names=['main.go','native_windows.go','main_test.go','native_windows_test.go','go.mod','go.sum','verify.py','winjob.py']
+    names=['main.go','native_windows.go','main_test.go','native_windows_test.go','go.mod','go.sum','verify.py','winjob.py','drive_fixture.py']
     for name in names:shutil.copyfile(package/name,source/name)
     temp=out/'tmp';temp.mkdir()
     env={k:v for k,v in os.environ.items() if k.upper() in ['SYSTEMROOT','WINDIR','COMSPEC']}
@@ -46,7 +47,13 @@ def main():
     jobs=[]
     for label,cmd,command_env in commands:
         with (out/(label+'.stdout.log')).open('xb') as stdout,(out/(label+'.stderr.log')).open('xb') as stderr:
-            result=run(cmd,cwd=source,env=command_env,stdout=stdout,stderr=stderr,timeout=240)
+            if label=='guard-tests':
+                proof=timeout_cleanup_regression(out/'drive timeout control',args.native,source/'drive_fixture.py')
+                print(json.dumps({'drive_timeout_cleanup_control':proof}),flush=True)
+                with owned_drive_fixture(out/'guard test drive',args.native) as fixture:
+                    result=run(cmd,cwd=source,env=dict(command_env,**fixture),stdout=stdout,stderr=stderr,timeout=240)
+            else:
+                result=run(cmd,cwd=source,env=command_env,stdout=stdout,stderr=stderr,timeout=240)
         record=dict(label=label,**asdict(result));jobs.append(record)
         (out/'command-jobs.json').write_text(json.dumps(jobs,indent=2),encoding='utf-8')
         print(json.dumps(record),flush=True)
