@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+	"unsafe"
 )
 
 func nativeFixture(t *testing.T) (string, string) {
@@ -147,5 +152,103 @@ func TestAmbiguousNativePathsRejected(t *testing.T) {
 			locked.Close()
 			t.Fatalf("ambiguous path accepted: %q", path)
 		}
+	}
+}
+
+func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
+	dir, _ := nativeFixture(t)
+	other := filepath.Join(t.TempDir(), "replacement")
+	if err := os.Mkdir(other, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte("unverified replacement")
+	if err := os.WriteFile(filepath.Join(other, "h0-md.exe"), replacement, 0600); err != nil {
+		t.Fatal(err)
+	}
+	mask, _, err := windowsKernel32.NewProc("GetLogicalDrives").Call()
+	if mask == 0 {
+		t.Fatal(err)
+	}
+	drive := ""
+	for letter := byte('Z'); letter >= 'T'; letter-- {
+		if mask&(1<<uint(letter-'A')) == 0 {
+			drive = fmt.Sprintf("%c:", letter)
+			break
+		}
+	}
+	if drive == "" {
+		t.Fatal("no unused test drive letter")
+	}
+	subst := filepath.Join(os.Getenv("SystemRoot"), "System32", "subst.exe")
+	call := func(args ...string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, subst, args...)
+		if out, e := cmd.CombinedOutput(); e != nil {
+			return fmt.Errorf("subst %v: %w: %s", args, e, out)
+		}
+		return nil
+	}
+	if err := call(drive, dir); err != nil {
+		t.Fatal(err)
+	}
+	removeMapping := func() error {
+		name, e := syscall.UTF16PtrFromString(drive)
+		if e != nil {
+			return e
+		}
+		buf := make([]uint16, 32768)
+		n, _, e := windowsKernel32.NewProc("QueryDosDeviceW").Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+		if n == 0 {
+			return e
+		}
+		raw := syscall.UTF16ToString(buf)
+		target := strings.TrimPrefix(raw, `\??\`)
+		if !strings.EqualFold(filepath.Clean(target), filepath.Clean(dir)) && !strings.EqualFold(filepath.Clean(target), filepath.Clean(other)) {
+			return fmt.Errorf("test drive mapping changed outside owned fixtures; left untouched")
+		}
+		rawName, e := syscall.UTF16PtrFromString(raw)
+		if e != nil {
+			return e
+		}
+		// Remove only this exact raw target, even if another mapping races the cleanup.
+		ok, _, e := windowsKernel32.NewProc("DefineDosDeviceW").Call(15, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(rawName)))
+		if ok == 0 {
+			return fmt.Errorf("remove exact owned mapping: %w", e)
+		}
+		return nil
+	}
+	defer func() {
+		if e := removeMapping(); e != nil {
+			t.Error(e)
+		}
+	}()
+	locked, e := lockNative(drive + `\h0-md.exe`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer locked.Close()
+	if !strings.HasPrefix(strings.ToLower(locked.Path), `\\?\volume{`) {
+		t.Fatalf("launch path is not volume-stable: %q", locked.Path)
+	}
+	if e = removeMapping(); e != nil {
+		t.Fatal(e)
+	}
+	if e = call(drive, other); e != nil {
+		t.Fatal(e)
+	}
+	actual, e := os.ReadFile(drive + `\h0-md.exe`)
+	if e != nil || string(actual) != string(replacement) {
+		t.Fatalf("drive remap not established: %v", e)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, locked.Path)
+	cmd.Stdin = strings.NewReader("# stable\n")
+	cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "WINDIR=" + os.Getenv("WINDIR"), "TEMP=" + os.Getenv("TEMP"), "TMP=" + os.Getenv("TMP")}
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	out, e := cmd.CombinedOutput()
+	if e != nil || string(out) != "<h1>stable</h1>\n" {
+		t.Fatalf("verified launch after drive remap: %v: %q", e, out)
 	}
 }
