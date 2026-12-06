@@ -69,6 +69,8 @@ jobs:
           $html = (Get-Content out.html -Raw).Trim()
           if ($html -ne "<h1>Hello <strong>H0</strong></h1>") { throw "stdin unexpected HTML: $html" }
           Write-Host "Windows h0-md.exe PASSED ($((Get-Item h0-md.exe).Length) bytes)"
+          python -B tests/test-md.py .\h0-md.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: h0-md-windows-x64
