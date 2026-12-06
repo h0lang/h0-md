@@ -1,10 +1,22 @@
-import os, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile
 from pathlib import Path
-H0 = str(Path(sys.argv[1]).resolve())
+argument = sys.argv[1]
+H0 = str(Path(argument).resolve()) if os.path.dirname(argument) else argument
 workspace = Path(__file__).resolve().parents[1] / "build"
 workspace.mkdir(exist_ok=True)
 for key in ("TEMP", "TMP"):
     os.environ[key] = str(workspace)
+
+# The child probe exercises the runner's PATH contract from an unrelated cwd.
+if sys.argv[2:] == ["--probe-stdin"]:
+    result = subprocess.run([H0], input=b"# PATH lookup\n",
+                            capture_output=True, timeout=15)
+    assert (result.returncode, result.stdout, result.stderr) == (
+        0, b"<h1>PATH lookup</h1>\n", b""
+    ), result
+    print("PATH lookup probe passed")
+    raise SystemExit(0)
+
 tests = [
     ("# Heading 1\n", "<h1>Heading 1</h1>\n"),
     ("\ufeff# Release notes\n\nBuild **verified**.\n", "<h1>Release notes</h1>\n<p>Build <strong>verified</strong>.</p>\n"),
@@ -67,3 +79,23 @@ def check_input_capacity():
 
 
 check_input_capacity()
+
+
+def check_path_lookup():
+    resolved = shutil.which(H0)
+    assert resolved is not None, H0
+    executable = Path(resolved).resolve()
+    env = os.environ.copy()
+    env["PATH"] = str(executable.parent) + os.pathsep + env.get("PATH", "")
+    with tempfile.TemporaryDirectory(prefix="md PATH lookup ", dir=workspace) as folder:
+        result = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).resolve()),
+             executable.name, "--probe-stdin"],
+            cwd=folder, env=env, capture_output=True, timeout=20,
+        )
+        assert result.returncode == 0 and result.stderr == b"", result
+        assert result.stdout.decode().splitlines() == ["PATH lookup probe passed"], result
+    print("BARE EXECUTABLE PATH LOOKUP FROM UNRELATED CWD PASSED!")
+
+
+check_path_lookup()
