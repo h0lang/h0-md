@@ -189,9 +189,6 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 		}
 		return nil
 	}
-	if err := call(drive, dir); err != nil {
-		t.Fatal(err)
-	}
 	removeMapping := func() error {
 		name, e := syscall.UTF16PtrFromString(drive)
 		if e != nil {
@@ -200,6 +197,9 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 		buf := make([]uint16, 32768)
 		n, _, e := windowsKernel32.NewProc("QueryDosDeviceW").Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 		if n == 0 {
+			if e == syscall.ERROR_FILE_NOT_FOUND {
+				return nil
+			}
 			return e
 		}
 		raw := syscall.UTF16ToString(buf)
@@ -223,6 +223,13 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 			t.Error(e)
 		}
 	}()
+	// Cleanup is installed before the first mapping attempt, including timeout failures.
+	if err := removeMapping(); err != nil {
+		t.Fatal(err)
+	} // absent-mapping control
+	if err := call(drive, dir); err != nil {
+		t.Fatal(err)
+	}
 	locked, e := lockNative(drive + `\h0-md.exe`)
 	if e != nil {
 		t.Fatal(e)

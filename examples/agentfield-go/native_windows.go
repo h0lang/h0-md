@@ -41,6 +41,16 @@ func lockNativeAncestors(path string) (result *verifiedNative, err error) {
 	if !filepath.IsAbs(path) || !strings.EqualFold(filepath.Ext(clean), ".exe") || len(volume) != 2 || volume[1] != ':' || !((volume[0] >= 'A' && volume[0] <= 'Z') || (volume[0] >= 'a' && volume[0] <= 'z')) {
 		return nil, errors.New("native path must be an absolute Windows drive path ending in .exe")
 	}
+	rootName, e := syscall.UTF16PtrFromString(volume + `\`)
+	if e != nil {
+		return nil, e
+	}
+	driveType, _, _ := windowsKernel32.NewProc("GetDriveTypeW").Call(uintptr(unsafe.Pointer(rootName)))
+	switch driveType {
+	case 2, 3, 5, 6: // removable, fixed, CD-ROM, RAM disk; stable local GUID resolution is still required
+	default:
+		return nil, errors.New("native path must use an available local drive; remote mappings are rejected before verification")
+	}
 	parts := strings.Split(strings.TrimPrefix(clean, volume+`\`), `\`)
 	for _, part := range parts {
 		if part == "" || strings.Contains(part, ":") || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
