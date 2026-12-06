@@ -69,6 +69,40 @@ func TestVerifiedNativeLocksFileAndPath(t *testing.T) {
 	}
 }
 
+func TestAncestorLockBeforeExecutableOpen(t *testing.T) {
+	dir, path := nativeFixture(t)
+	moved := dir + "-moved"
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(moved, dir); err != nil {
+		t.Fatal(err)
+	}
+	locked, err := lockNativeAncestors(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer locked.Close()
+	if locked.file != nil {
+		t.Fatal("test must run before opening the executable")
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal("no executable lock should exist yet", err)
+	}
+	f.Close()
+	if err := os.Rename(dir, moved); err == nil {
+		t.Fatal("ancestor rename succeeded before executable open")
+	}
+	locked.Close()
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal("ancestor stayed locked after close", err)
+	}
+	if err := os.Rename(moved, dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestReparseAncestorRejected(t *testing.T) {
 	dir, _ := nativeFixture(t)
 	junction := filepath.Join(filepath.Dir(dir), "junction")

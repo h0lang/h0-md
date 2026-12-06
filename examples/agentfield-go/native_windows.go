@@ -19,8 +19,8 @@ type verifiedNative struct {
 	directories []syscall.Handle
 }
 
-// FILE_READ_ATTRIBUTES from WinNT.h; Go 1.24 syscall does not export its name.
-const fileReadAttributes = 0x0080
+// FILE_LIST_DIRECTORY participates in Windows sharing checks; attribute-only access does not.
+const fileListDirectory = 0x0001
 
 func (v *verifiedNative) Close() {
 	if v.file != nil {
@@ -33,7 +33,7 @@ func (v *verifiedNative) Close() {
 	v.directories = nil
 }
 
-func lockNative(path string) (result *verifiedNative, err error) {
+func lockNativeAncestors(path string) (result *verifiedNative, err error) {
 	clean := filepath.Clean(path)
 	volume := filepath.VolumeName(clean)
 	if !filepath.IsAbs(path) || !strings.EqualFold(filepath.Ext(clean), ".exe") || len(volume) != 2 || volume[1] != ':' || !((volume[0] >= 'A' && volume[0] <= 'Z') || (volume[0] >= 'a' && volume[0] <= 'z')) {
@@ -57,7 +57,7 @@ func lockNative(path string) (result *verifiedNative, err error) {
 		if e != nil {
 			return nil, e
 		}
-		h, e := syscall.CreateFile(name, fileReadAttributes, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS|syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+		h, e := syscall.CreateFile(name, fileListDirectory, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS|syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 		if e != nil {
 			return nil, e
 		}
@@ -73,6 +73,20 @@ func lockNative(path string) (result *verifiedNative, err error) {
 			current = filepath.Join(current, parts[i])
 		}
 	}
+	return v, nil
+}
+
+func lockNative(path string) (result *verifiedNative, err error) {
+	v, err := lockNativeAncestors(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			v.Close()
+		}
+	}()
+	clean := v.Path
 	name, e := syscall.UTF16PtrFromString(clean)
 	if e != nil {
 		return nil, e
