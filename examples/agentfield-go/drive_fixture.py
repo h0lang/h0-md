@@ -71,8 +71,8 @@ def raw(path):
 def cleanup(drive,original,replacement):
     current=query(drive)
     if current is not None:
-        allowed={raw(original).casefold(),raw(replacement).casefold()}
-        if current.casefold() not in allowed:
+        allowed={raw(original),raw(replacement)}
+        if current not in allowed:
             raise RuntimeError('Test mapping changed outside owned fixtures; left untouched')
         define(15,drive,current) # exact raw-target removal, no broadcast
     if query(drive) is not None:
@@ -149,6 +149,51 @@ def reservation_regression(directory,native,child_script):
     (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     return proof
 
+def unicode_ownership_regression(directory,native):
+    directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=False)
+    foreign=directory/'Strasse'/'original';foreign.mkdir(parents=True)
+    drive=None;rejected=False;preserved=False
+    # Keep unrelated cooperating fixtures out while this test simulates an outside remap.
+    with drive_reservation():
+        try:
+            try:
+                with owned_drive_fixture(directory/'Straße',native) as fixture:
+                    drive=fixture['H0_TEST_DRIVE'];original=fixture['H0_TEST_ORIGINAL']
+                    if raw(original)==raw(foreign) or raw(original).casefold()!=raw(foreign).casefold():
+                        raise ValueError('Unicode collision precondition not established')
+                    if os.path.samefile(original,foreign):
+                        raise ValueError('The two Windows fixture directories are not distinct')
+                    current=query(drive)
+                    if current!=raw(original):
+                        raise ValueError('Owned original target not established')
+                    define(15,drive,current)
+                    define(9,drive,raw(foreign))
+            except RuntimeError as error:
+                if str(error)!='Test mapping changed outside owned fixtures; left untouched':
+                    raise
+                rejected=True
+            if drive is None or query(drive)!=raw(foreign):
+                raise RuntimeError('Fixture cleanup removed the distinct Unicode target')
+            preserved=True
+        finally:
+            if drive is not None:
+                current=query(drive)
+                if current is not None:
+                    if current!=raw(foreign):
+                        raise RuntimeError('Unexpected mapping during Unicode-control cleanup; left untouched')
+                    # This outer control created the foreign-to-fixture mapping and owns its removal.
+                    define(15,drive,current)
+                if query(drive) is not None:
+                    raise RuntimeError('Unicode-control mapping remained after exact cleanup')
+    if not rejected or not preserved:
+        raise RuntimeError('Unicode ownership rejection was not observed')
+    proof={'passed':True,'distinct_Windows_directories_with_equal_Unicode_casefold':True,
+           'fixture_rejected_and_preserved_non_owned_raw_target':True,
+           'outer_control_removed_only_its_exact_simulated_foreign_target':True,
+           'mapping_absent_after_final_cleanup':True,'native_or_model_calls':0}
+    (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+    return proof
+
 def timeout_cleanup_regression(directory,native,child_script):
     from winjob import run
     directory=Path(directory).resolve()
@@ -192,7 +237,7 @@ if __name__=='__main__':
         raise SystemExit('This helper is invoked by run.py')
     drive=os.environ['H0_TEST_DRIVE'];original=os.environ['H0_TEST_ORIGINAL'];replacement=os.environ['H0_TEST_REPLACEMENT']
     current=query(drive)
-    if current is None or current.casefold()!=raw(original).casefold():
+    if current is None or current!=raw(original):
         raise SystemExit('Parent-owned fixture not established')
     define(15,drive,current)
     define(9,drive,raw(replacement))

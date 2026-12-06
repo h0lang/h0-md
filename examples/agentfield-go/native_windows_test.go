@@ -188,7 +188,7 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 		return nil
 	}
 	original, e := query()
-	if e != nil || !strings.EqualFold(original, `\??\`+dir) {
+	if e != nil || original != `\??\`+dir {
 		t.Fatalf("parent-owned original mapping not established: %v %q", e, original)
 	}
 	locked, e := lockNative(drive + `\h0-md.exe`)
