@@ -32,7 +32,7 @@
       "label": "go-version",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 42184,
+      "root_pid": 65104,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -40,7 +40,7 @@
       "label": "download",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 66188,
+      "root_pid": 41380,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -48,7 +48,15 @@
       "label": "verify-modules",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 86512,
+      "root_pid": 15056,
+      "assigned_before_resume": true,
+      "active_processes_after_cleanup": 0
+    },
+    {
+      "label": "guard-tests",
+      "returncode": 0,
+      "timed_out": false,
+      "root_pid": 93368,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -56,7 +64,7 @@
       "label": "build",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 61468,
+      "root_pid": 41240,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -64,7 +72,7 @@
       "label": "runtime",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 62200,
+      "root_pid": 89972,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -72,23 +80,38 @@
       "label": "independent-verification",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 66332,
+      "root_pid": 49536,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     }
   ],
   "source_SHA256": {
-    "main.go": "8e82343222c596eb869cb9687e088ef467174c247bfce69d32eace22ff37fc8f",
+    "main.go": "a3d6bce5b07c4e0ba246ecda7eff09c6ca092dacf49377e005b5b17a21d7f66e",
+    "native_windows.go": "f5009c9530b3dd914549f8668024b5e7a57afa994874cf418d2d66667830c450",
+    "main_test.go": "d74df563d0afaf4b6aad235a4691d6bb70aa4d6f472a0ea8a4f352e7d2584b23",
+    "native_windows_test.go": "ca58d8c0b3a6eb941bb581896c22b48a258f906f559472b877950b504c149131",
     "go.mod": "06f21e029a6499a2d5cb06939acef9df567894208da357406682454b39a2101d",
     "go.sum": "bcbb8301c52bf2a5fe2c3a25f8fef0d44032d588a290056ff5d2fbc0499f4576",
     "verify.py": "7c368008047729c871d9d3a3bd2612b2365d0b6fcd1ecc333ad79ab4d2639904",
-    "run.py": "ea2b220e20630e7623dfe776266191fc9e4ed5b30f1291d395d5467d0b04f115",
+    "run.py": "488de8cd78e0d145df7119d297d944123dc17274175f90715b2a179d9633d70d",
     "winjob.py": "b33de2ba774e727846941a70542921dcd4ef1b110df91fad313568d7df059166",
     "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
-    "README.md": "61ad9808ca4de802386ccc1152e3fedfbe97a41a64bfdc1e39ecd6c2c0f8e2ac"
+    "README.md": "471949c272fdb7e351824c281176ea922698b76bface6d7abf78b2b3fd7522a3"
   },
   "all_executed_source_and_locks_exact": true,
   "all_new_files_and_caches_on_D": true,
   "normal_native_child_exit_and_Job_accounting_only": true,
-  "model_provider_credentials_forwarded": false
+  "model_provider_credentials_forwarded": false,
+  "AI_review_rejection_repairs": {
+    "review": 6211970812,
+    "named_capture_buffer_prevents_promoted_ReadFrom_bypass": true,
+    "io_Copy_stdout_and_stderr_limit_controls_passed": true,
+    "verified_file_and_ancestors_locked_until_process_exit": true,
+    "actual_write_file_and_parent_rename_denials_and_unlock_controls_passed": true,
+    "real_junction_ancestor_rejected": true,
+    "modified_checksum_and_ambiguous_path_controls_passed": true,
+    "reused_checksum_verified_Go_cache": true,
+    "public_runner_logic_used_with_private_cache_and_source_path_overrides": true,
+    "guards_are_not_additional_native_renders": true
+  }
 }

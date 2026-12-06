@@ -6,7 +6,7 @@ This is a maintainer-owned compatibility fixture for an optional worker example.
 
 ## Recorded environment
 
-Windows x64, Python 3.10.7, Go 1.24.13 Windows amd64. The original Go SDK is locked to `github.com/Agent-Field/agentfield/sdk/go v0.1.148-rc.1`, resolving source commit `f8508a215e53f12b7c47ed703d9d8fe0db2d82b2`. The SDK, its transports and native renderer are unpatched. `go.mod` and `go.sum` are included.
+Windows x64, Python 3.10.7, Go 1.24.13 Windows amd64. The original Go SDK is locked to `github.com/Agent-Field/agentfield/sdk/go v0.1.148-rc.1`, resolving source commit `f8508a215e53f12b7c47ed703d9d8fe0db2d82b2`. The SDK, its transports and native renderer are unpatched. The maintained source includes two repairs identified by AI review; the original immutable source archive predates those repairs. `go.mod` and `go.sum` are included.
 
 The H0 renderer is Windows x64 v0.1.3: **160,256 bytes**, SHA256 `3d48841c2fda4c2184e14bcb7cd4ee6866b88d0c9fc2c307cef8f00a3ea4fe86`.
 
@@ -26,7 +26,7 @@ python -B run.py --go 'D:\tools\go\bin\go.exe' --native 'D:\native tools 한글\
 
 `--out` must be new. The recording was exercised on D: with spaces and Korean characters in paths. Other Windows drive locations are accepted but not separately tested. Use Go 1.24.13 for this recording; arbitrary newer SDK/toolchain combinations are not covered.
 
-The runner copies the exact sources and locks into the new task directory. It sets `GOWORK=off`, uses the official Go module proxy and checksum database, downloads locked modules, runs `go mod verify`, builds with `-mod=readonly` and invokes the consumer. Its Go caches, logs, executable and temporary files remain under that directory. Model/provider credentials are not forwarded to the consumer or native renderer.
+The runner copies the exact sources and locks into the new task directory. It sets `GOWORK=off`, uses the official Go module proxy and checksum database, downloads locked modules, runs `go mod verify`, builds with `-mod=readonly` and invokes the consumer. Its Go caches, logs, executable and temporary files remain under that directory. Before building the replay, it also runs the output-copy and Windows file/path protection regressions. Those fixture tests use the built-in Windows PowerShell to create a disposable junction under the task temp directory; the skill itself launches no shell. Model/provider credentials are not forwarded to the consumer or native renderer.
 
 Each command is assigned to a kill-on-close Windows Job Object before its suspended root is resumed. Logs are opened before launch. Per-command accounting must show zero active processes after cleanup. This command-tree containment is separate from the skill's `exec.CommandContext` deadline and is not a general OS sandbox.
 
@@ -38,7 +38,11 @@ Four fixed CommonMark examples cover an ATX heading, empty input, Korean text wi
 
 Five further original-SDK invocations reject a missing field, a non-string field, a 32,769-byte input, invalid UTF-8, and an already-cancelled context before native launch. They are validation outcomes, not additional native renders. `verify.py` independently checks report completeness, route ordering, exact HTML including an explicit empty result, the native pin and the five errors, including when Python assertions are disabled.
 
-Input is limited to 32,768 UTF-8 bytes. Captured stdout is limited to 1 MiB and stderr to 64 KiB. Each native invocation has a three-second deadline. This recording does not inject a timeout or cancellation into an already-running native process, exercise the output-limit failure branches, run the full CommonMark suite, or validate other operating systems. The outer runner's Job Object machinery has separate real process-tree regression evidence in the H0 Eino example; this SDK recording itself exercises successful command cleanup.
+Input is limited to 32,768 UTF-8 bytes. Captured stdout is limited to 1 MiB and stderr to 64 KiB. Each native invocation has a three-second deadline. Capture buffers expose only their checked `Write` method, so `io.Copy` cannot bypass the limits through a promoted `ReadFrom` method.
+
+On Windows, the wrapper opens the executable without write/delete sharing and holds that verified handle until `cmd.Run` completes. It also holds every ancestor directory without delete sharing, rejects reparse points, and passes the same cleaned absolute path to process creation. The accepted path is a drive-letter path; UNC/device paths, alternate data streams and trailing-dot/space components are rejected. These are filesystem sharing locks, not an ACL change or a general sandbox.
+
+Actual regression controls show that the owned fixture is writable and its directory renameable before locking, that write-open/file-rename/parent-rename are refused while locked, and that access is restored after closing. A real disposable junction is rejected. A changed native checksum and ambiguous filename spellings are rejected. Separate `io.Copy` controls exceed both output limits and verify that retained bytes stay bounded. This recording does not inject a timeout or cancellation into an already-running native process, exercise the output-limit failure branches, run the full CommonMark suite, or validate other operating systems. The outer runner's Job Object machinery has separate real process-tree regression evidence in the H0 Eino example; this SDK recording itself exercises successful command cleanup.
 
 The renderer returns **unsanitized HTML**. Keep that output as data or sanitize it for your application's trust boundary before displaying untrusted Markdown in a browser.
 

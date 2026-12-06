@@ -3,8 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,8 +12,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,31 +23,19 @@ const nativeSHA = "3d48841c2fda4c2184e14bcb7cd4ee6866b88d0c9fc2c307cef8f00a3ea4f
 const maxInput = 32768
 
 type boundedBuffer struct {
-	bytes.Buffer
-	limit int
+	buffer bytes.Buffer
+	limit  int
 }
 
 func (b *boundedBuffer) Write(p []byte) (int, error) {
-	if len(p) > b.limit-b.Len() {
+	if len(p) > b.limit-b.buffer.Len() {
 		return 0, fmt.Errorf("native output exceeds %d bytes", b.limit)
 	}
-	return b.Buffer.Write(p)
+	return b.buffer.Write(p)
 }
-
-func checkNative(path string) error {
-	if runtime.GOOS != "windows" || !filepath.IsAbs(path) || !strings.EqualFold(filepath.Ext(path), ".exe") {
-		return errors.New("recording requires an absolute Windows .exe path")
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	sum := sha256.Sum256(data)
-	if len(data) != 160256 || hex.EncodeToString(sum[:]) != nativeSHA {
-		return errors.New("native size or checksum differs")
-	}
-	return nil
-}
+func (b *boundedBuffer) String() string { return b.buffer.String() }
+func (b *boundedBuffer) Bytes() []byte  { return b.buffer.Bytes() }
+func (b *boundedBuffer) Len() int       { return b.buffer.Len() }
 
 func markdownSkill(path string) agent.HandlerFunc {
 	return func(ctx context.Context, input map[string]any) (any, error) {
@@ -62,12 +46,14 @@ func markdownSkill(path string) agent.HandlerFunc {
 		if !ok || !utf8.ValidString(text) || len(text) > maxInput {
 			return nil, errors.New("markdown must be a UTF-8 string of at most 32768 bytes")
 		}
-		if err := checkNative(path); err != nil {
+		verified, err := lockNative(path)
+		if err != nil {
 			return nil, err
 		}
+		defer verified.Close()
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, path)
+		cmd := exec.CommandContext(ctx, verified.Path)
 		cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "WINDIR=" + os.Getenv("WINDIR"), "TEMP=" + os.Getenv("TEMP"), "TMP=" + os.Getenv("TMP")}
 		cmd.Stdin = strings.NewReader(text)
 		stdout := boundedBuffer{limit: 1048576}
@@ -103,9 +89,11 @@ type report struct {
 }
 
 func replay(path string, r *report) error {
-	if err := checkNative(path); err != nil {
+	verified, err := lockNative(path)
+	if err != nil {
 		return err
 	}
+	verified.Close()
 	r.NativeSHA = nativeSHA
 	r.NativeBytes = 160256
 	a, err := agent.New(agent.Config{NodeID: "h0-markdown-replay", Version: "0.0.1", Logger: log.New(io.Discard, "", 0)})

@@ -27,7 +27,7 @@ def main():
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=False)
     source=out/'source';source.mkdir()
     package=Path(__file__).resolve().parent
-    names=['main.go','go.mod','go.sum','verify.py','winjob.py']
+    names=['main.go','native_windows.go','main_test.go','native_windows_test.go','go.mod','go.sum','verify.py','winjob.py']
     for name in names:shutil.copyfile(package/name,source/name)
     temp=out/'tmp';temp.mkdir()
     env={k:v for k,v in os.environ.items() if k.upper() in ['SYSTEMROOT','WINDIR','COMSPEC']}
@@ -39,6 +39,7 @@ def main():
     commands=[('go-version',[str(args.go),'version'],env),
               ('download',[str(args.go),'mod','download'],env),
               ('verify-modules',[str(args.go),'mod','verify'],env),
+              ('guard-tests',[str(args.go),'test','-mod=readonly','-v','.'],dict(env,H0_NATIVE_PATH=str(args.native))),
               ('build',[str(args.go),'build','-mod=readonly','-trimpath','-o',str(source/'replay.exe'),'.'],env),
               ('runtime',[str(source/'replay.exe'),str(args.native),str(out/'observed-results.json')],runtime_env),
               ('independent-verification',[sys.executable,'-B','-O',str(source/'verify.py'),str(out/'observed-results.json')],runtime_env)]
