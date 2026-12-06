@@ -252,6 +252,8 @@ def timeout_cleanup_regression(directory,native_bytes,child_script):
     if b'replacement-mapped' not in (directory/'child.stdout.log').read_bytes():
         raise RuntimeError('Child did not remap the drive before termination')
     cleanup_proof=json.loads((directory/'drive/cleanup-verification.json').read_bytes())
+    if not cleanup_proof['mapping_absent_after_cleanup']:
+        raise RuntimeError('Timeout control did not establish an absent drive mapping')
     proof={'passed':True,'job':record,'child_remapped_before_job_termination':True,
            'mapping_cleanup_performed_by_parent_outside_terminated_job':True,
            'cleanup':cleanup_proof,'native_or_model_calls':0}

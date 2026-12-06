@@ -71,7 +71,7 @@ func reserveAncestors(clean, root string, parts []string) (result *verifiedNativ
 		if e != nil {
 			return nil, e
 		}
-		h, e := syscall.CreateFile(name, fileListDirectory, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS|syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+		h, e := syscall.CreateFile(name, fileListDirectory, syscall.FILE_SHARE_READ, nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS|syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 		if e != nil {
 			return nil, e
 		}

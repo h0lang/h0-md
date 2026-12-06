@@ -382,3 +382,97 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 	}
 	// No child defer owns the mapping: run.py cleans it after this entire command tree exits.
 }
+
+// Exercise changing a previously checked ancestor in place, before its child is locked.
+func junctionControl(path, target string, remove bool) error {
+	name, e := syscall.UTF16PtrFromString(path)
+	if e != nil {
+		return e
+	}
+	h, e := syscall.CreateFile(name, syscall.GENERIC_WRITE, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE|syscall.FILE_SHARE_DELETE, nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS|syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if e != nil {
+		return e
+	}
+	defer syscall.CloseHandle(h)
+	data := make([]byte, 8)
+	binary.LittleEndian.PutUint32(data, 0xA0000003)
+	code := uint32(0x000900AC)
+	if !remove {
+		code = 0x000900A4
+		sub, e := syscall.UTF16FromString(`\??\` + target)
+		if e != nil {
+			return e
+		}
+		display, e := syscall.UTF16FromString(target)
+		if e != nil {
+			return e
+		}
+		data = make([]byte, 16+2*(len(sub)+len(display)))
+		binary.LittleEndian.PutUint32(data, 0xA0000003)
+		binary.LittleEndian.PutUint16(data[4:], uint16(len(data)-8))
+		binary.LittleEndian.PutUint16(data[10:], uint16(2*(len(sub)-1)))
+		binary.LittleEndian.PutUint16(data[12:], uint16(2*len(sub)))
+		binary.LittleEndian.PutUint16(data[14:], uint16(2*(len(display)-1)))
+		for i, v := range append(sub, display...) {
+			binary.LittleEndian.PutUint16(data[16+2*i:], v)
+		}
+	}
+	var returned uint32
+	return syscall.DeviceIoControl(h, code, &data[0], uint32(len(data)), nil, 0, &returned, nil)
+}
+func TestCheckedAncestorCannotBecomeJunction(t *testing.T) {
+	root := t.TempDir()
+	ancestor := filepath.Join(root, "checked")
+	child := filepath.Join(ancestor, "child")
+	moved := filepath.Join(root, "moved")
+	target := filepath.Join(root, "alternate")
+	for _, dir := range []string{child, target} {
+		if e := os.MkdirAll(dir, 0700); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if e := os.WriteFile(filepath.Join(target, "marker"), []byte("alternate"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	transition := func() {
+		if e := os.Rename(child, moved); e != nil {
+			t.Fatal(e)
+		}
+		if e := junctionControl(ancestor, target, false); e != nil {
+			t.Fatal("unlocked junction transition failed", e)
+		}
+		if b, e := os.ReadFile(filepath.Join(ancestor, "marker")); e != nil || string(b) != "alternate" {
+			t.Fatal("junction did not retarget traversal", e)
+		}
+		if e := junctionControl(ancestor, "", true); e != nil {
+			t.Fatal(e)
+		}
+		if e := os.Rename(moved, child); e != nil {
+			t.Fatal(e)
+		}
+	}
+	transition()
+	// Stop exactly after checking this ancestor, before any child-directory handle exists.
+	locked, e := reserveAncestors(filepath.Join(child, "h0-md.exe"), ancestor+`\`, []string{"child"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer locked.Close()
+	if e = os.Rename(child, moved); e != nil {
+		t.Fatal("child move control failed", e)
+	}
+	e = junctionControl(ancestor, target, false)
+	if e == nil {
+		junctionControl(ancestor, "", true)
+		t.Fatal("checked ancestor accepted in-place junction mutation")
+	}
+	if e != syscall.Errno(32) && e != syscall.Errno(5) {
+		t.Fatal("unexpected mutation rejection", e)
+	}
+	t.Logf("in-place junction mutation denied with Windows error %d after child moved out", e)
+	locked.Close()
+	if e = os.Rename(moved, child); e != nil {
+		t.Fatal(e)
+	}
+	transition()
+}
