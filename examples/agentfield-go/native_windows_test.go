@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,9 +16,17 @@ import (
 
 func nativeFixture(t *testing.T) (string, string) {
 	t.Helper()
-	data, err := os.ReadFile(os.Getenv("H0_NATIVE_PATH"))
+	f, err := os.Open(os.Getenv("H0_NATIVE_PATH"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 160257))
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) != 160256 {
+		t.Fatal("native fixture size differs from pin")
 	}
 	dir := filepath.Join(t.TempDir(), "native tools 한글")
 	if err = os.Mkdir(dir, 0700); err != nil {

@@ -32,7 +32,7 @@
       "label": "go-version",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 86636,
+      "root_pid": 74820,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -40,7 +40,7 @@
       "label": "download",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 45104,
+      "root_pid": 72548,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -48,7 +48,15 @@
       "label": "verify-modules",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 29424,
+      "root_pid": 9552,
+      "assigned_before_resume": true,
+      "active_processes_after_cleanup": 0
+    },
+    {
+      "label": "native-input-control",
+      "returncode": 0,
+      "timed_out": false,
+      "root_pid": 29952,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -56,7 +64,7 @@
       "label": "guard-tests",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 65368,
+      "root_pid": 92224,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -64,7 +72,7 @@
       "label": "build",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 34316,
+      "root_pid": 52300,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -72,7 +80,7 @@
       "label": "runtime",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 60524,
+      "root_pid": 51784,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -80,7 +88,7 @@
       "label": "independent-verification",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 66516,
+      "root_pid": 92188,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     }
@@ -91,7 +99,7 @@
     "job": {
       "returncode": 124,
       "timed_out": true,
-      "root_pid": 63800,
+      "root_pid": 38468,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -128,7 +136,8 @@
     6212094990,
     6212119828,
     6212140075,
-    6212161918
+    6212161918,
+    6212184609
   ],
   "current_repairs": {
     "named_capture_buffer": true,
@@ -143,7 +152,8 @@
     "global_named_reservation_held_from_allocation_through_cleanup": true,
     "raw_target_ownership_equality_without_Unicode_casefold": true,
     "full_stack_exact_owned_removal_preserves_foreign_entries": true,
-    "junction_paths_are_environment_data_for_fixed_PowerShell": true
+    "junction_paths_are_environment_data_for_fixed_PowerShell": true,
+    "bounded_native_read_and_reused_validated_snapshot": true
   },
   "reused_checksum_verified_Go_cache": true,
   "private_driver_only_overrides_source_and_cache_paths": true,
@@ -151,16 +161,17 @@
   "all_new_files_and_caches_on_D": true,
   "model_provider_credentials_forwarded": false,
   "source_SHA256": {
-    "drive_fixture.py": "c492a1128ab5136b4df511f7f64b554be8c9bc77085fa755a78810f4815b1275",
+    "drive_fixture.py": "57675dcfda7b103c4091ab17f46b0b2a48921b1a004ae1f9fd5409770b74551c",
     "go.mod": "06f21e029a6499a2d5cb06939acef9df567894208da357406682454b39a2101d",
     "go.sum": "bcbb8301c52bf2a5fe2c3a25f8fef0d44032d588a290056ff5d2fbc0499f4576",
     "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "main.go": "a3d6bce5b07c4e0ba246ecda7eff09c6ca092dacf49377e005b5b17a21d7f66e",
     "main_test.go": "d74df563d0afaf4b6aad235a4691d6bb70aa4d6f472a0ea8a4f352e7d2584b23",
     "native_windows.go": "207613d5a34719a1dbf25a30ef3095b69b66e4e4562d47d46e250ba0bc7a2909",
-    "native_windows_test.go": "0b6085514726c961e3c7860b177bf26ac3ab08301cf21e0d5cc3531c41633da1",
-    "README.md": "074669f55ad489fec598c00c06ed13cd06ec2571c122001bf3ad1d9e7810ab94",
-    "run.py": "25b2c0299644d57662570a53f246ff177cf142b704d757e814fe8a521686a1fc",
+    "native_windows_test.go": "cd0f335ba785aeb5eff80b5bb2715b946fdc03d0207af2f0f40e5c9c50d10933",
+    "README.md": "4cca5d293a3b5279e0e8f253a1a0e3cc8f1891ea2195967bf00d4291c14fb7de",
+    "run.py": "dca0a04cee560c0be1ba18aeb47b3f996e29ffa75b4b965b96de17c6e8d95abb",
+    "test_native_input.py": "f63f4200ecf933630bb7020e58ed231f88bf9f6bcb75edf1b449da05b92fbcad",
     "verify.py": "bbc4f1559bdd796bc3b348d2b4dcca09c883995925ede728b057c5403ba82809",
     "winjob.py": "b33de2ba774e727846941a70542921dcd4ef1b110df91fad313568d7df059166"
   },
@@ -170,7 +181,7 @@
     "probe_job": {
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 69780,
+      "root_pid": 76536,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -219,5 +230,16 @@
     "mapping_absent_after_final_cleanup": true,
     "native_or_model_calls": 0
   },
-  "actual_typographic_apostrophe_and_bracket_task_path_passed": true
+  "actual_typographic_apostrophe_and_bracket_task_path_passed": true,
+  "bounded_native_input_control": {
+    "passed": true,
+    "test_native_file_bytes": 8388608,
+    "maximum_read_request_bytes": 160257,
+    "traced_Python_peak_allocation_bytes": 179106,
+    "traced_peak_limit_bytes": 2097152,
+    "expected_pin_mismatch": true,
+    "output_directory_created": false,
+    "native_Go_or_model_calls": 0,
+    "measurement_is_Python_allocations_not_OS_RSS": true
+  }
 }

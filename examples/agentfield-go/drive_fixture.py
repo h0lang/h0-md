@@ -91,12 +91,12 @@ def cleanup(drive,original,replacement):
             'mapping_absent_after_cleanup':not after}
 
 @contextmanager
-def owned_drive_fixture(directory,native):
+def owned_drive_fixture(directory,native_bytes):
     directory=Path(directory).resolve()
     directory.mkdir(parents=True,exist_ok=False)
     original=directory/'original';replacement=directory/'replacement'
     original.mkdir();replacement.mkdir()
-    (original/'h0-md.exe').write_bytes(Path(native).read_bytes())
+    (original/'h0-md.exe').write_bytes(native_bytes)
     (replacement/'h0-md.exe').write_bytes(b'unverified replacement')
     # The same named reservation covers allocation, use and cleanup across output directories.
     with drive_reservation():
@@ -118,7 +118,7 @@ def owned_drive_fixture(directory,native):
             proof['named_reservation_held_through_cleanup']=True
             (directory/'cleanup-verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
 
-def reservation_regression(directory,native,child_script):
+def reservation_regression(directory,native_bytes,child_script):
     from winjob import run
     directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=False)
     temp=directory/'tmp';temp.mkdir()
@@ -137,7 +137,7 @@ def reservation_regression(directory,native,child_script):
     state={'active':0,'maximum':0}
     def owner(number):
         barrier.wait(timeout=10)
-        with owned_drive_fixture(directory/('owner-'+str(number)),native) as fixture:
+        with owned_drive_fixture(directory/('owner-'+str(number)),native_bytes) as fixture:
             with state_lock:
                 state['active']+=1;state['maximum']=max(state['maximum'],state['active'])
             try:
@@ -160,14 +160,14 @@ def reservation_regression(directory,native,child_script):
     (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     return proof
 
-def unicode_ownership_regression(directory,native):
+def unicode_ownership_regression(directory,native_bytes):
     directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=False)
     foreign=directory/'Strasse'/'original';foreign.mkdir(parents=True)
     drive=None;preserved=False
     # Keep unrelated cooperating fixtures out while this test simulates an outside remap.
     with drive_reservation():
         try:
-            with owned_drive_fixture(directory/'Straße',native) as fixture:
+            with owned_drive_fixture(directory/'Straße',native_bytes) as fixture:
                 drive=fixture['H0_TEST_DRIVE'];original=fixture['H0_TEST_ORIGINAL']
                 if raw(original)==raw(foreign) or raw(original).casefold()!=raw(foreign).casefold():
                     raise ValueError('Unicode collision precondition not established')
@@ -200,13 +200,13 @@ def unicode_ownership_regression(directory,native):
     (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     return proof
 
-def stacked_foreign_regression(directory,native):
+def stacked_foreign_regression(directory,native_bytes):
     directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=False)
     foreign=directory/'foreign';foreign.mkdir()
     drive=None;owned=set();preserved=False;removed=False
     with drive_reservation():
         try:
-            with owned_drive_fixture(directory/'owned',native) as fixture:
+            with owned_drive_fixture(directory/'owned',native_bytes) as fixture:
                 drive=fixture['H0_TEST_DRIVE']
                 original=raw(fixture['H0_TEST_ORIGINAL'])
                 owned={original,raw(fixture['H0_TEST_REPLACEMENT']),raw(foreign)}
@@ -235,7 +235,7 @@ def stacked_foreign_regression(directory,native):
     (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     return proof
 
-def timeout_cleanup_regression(directory,native,child_script):
+def timeout_cleanup_regression(directory,native_bytes,child_script):
     from winjob import run
     directory=Path(directory).resolve()
     directory.mkdir(parents=True,exist_ok=False)
@@ -243,7 +243,7 @@ def timeout_cleanup_regression(directory,native,child_script):
     env={k:v for k,v in os.environ.items() if k.upper() in ['SYSTEMROOT','WINDIR']}
     env.update(TEMP=str(temp),TMP=str(temp))
     with (directory/'child.stdout.log').open('xb') as out,(directory/'child.stderr.log').open('xb') as err:
-        with owned_drive_fixture(directory/'drive',native) as fixture:
+        with owned_drive_fixture(directory/'drive',native_bytes) as fixture:
             result=run([sys.executable,'-B',str(child_script),'--hold-owned-drive'],cwd=directory,
                        env=dict(env,**fixture),stdout=out,stderr=err,timeout=5)
     record=asdict(result)

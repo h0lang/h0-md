@@ -22,13 +22,16 @@ def main():
     for label, path in [('Go', args.go), ('native', args.native)]:
         if not path.is_absolute() or path.suffix.lower() != '.exe':
             raise SystemExit(label+' path must be absolute and end in .exe')
-    raw=args.native.read_bytes()
+    with args.native.open('rb') as native_input:
+        raw=native_input.read(160257)
     if len(raw)!=160256 or hashlib.sha256(raw).hexdigest()!='3d48841c2fda4c2184e14bcb7cd4ee6866b88d0c9fc2c307cef8f00a3ea4fe86':
         raise SystemExit('Native size or SHA256 differs from released Windows v0.1.3')
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=False)
     source=out/'source';source.mkdir()
+    verified=out/'verified native';verified.mkdir()
+    native=verified/'h0-md.exe';native.write_bytes(raw)
     package=Path(__file__).resolve().parent
-    names=['main.go','native_windows.go','main_test.go','native_windows_test.go','go.mod','go.sum','verify.py','winjob.py','drive_fixture.py']
+    names=['main.go','native_windows.go','main_test.go','native_windows_test.go','go.mod','go.sum','verify.py','winjob.py','drive_fixture.py','run.py','test_native_input.py']
     for name in names:shutil.copyfile(package/name,source/name)
     temp=out/'tmp';temp.mkdir()
     env={k:v for k,v in os.environ.items() if k.upper() in ['SYSTEMROOT','WINDIR','COMSPEC']}
@@ -40,23 +43,24 @@ def main():
     commands=[('go-version',[str(args.go),'version'],env),
               ('download',[str(args.go),'mod','download'],env),
               ('verify-modules',[str(args.go),'mod','verify'],env),
-              ('guard-tests',[str(args.go),'test','-mod=readonly','-v','.'],dict(env,H0_NATIVE_PATH=str(args.native))),
+              ('native-input-control',[sys.executable,'-B',str(source/'test_native_input.py'),'--runner',str(source/'run.py'),'--go',str(args.go),'--out',str(out/'native input control')],runtime_env),
+              ('guard-tests',[str(args.go),'test','-mod=readonly','-v','.'],dict(env,H0_NATIVE_PATH=str(native))),
               ('build',[str(args.go),'build','-mod=readonly','-trimpath','-o',str(source/'replay.exe'),'.'],env),
-              ('runtime',[str(source/'replay.exe'),str(args.native),str(out/'observed-results.json')],runtime_env),
+              ('runtime',[str(source/'replay.exe'),str(native),str(out/'observed-results.json')],runtime_env),
               ('independent-verification',[sys.executable,'-B','-O',str(source/'verify.py'),str(out/'observed-results.json')],runtime_env)]
     jobs=[]
     for label,cmd,command_env in commands:
         with (out/(label+'.stdout.log')).open('xb') as stdout,(out/(label+'.stderr.log')).open('xb') as stderr:
             if label=='guard-tests':
-                reservation=reservation_regression(out/'drive reservation control',args.native,source/'drive_fixture.py')
+                reservation=reservation_regression(out/'drive reservation control',raw,source/'drive_fixture.py')
                 print(json.dumps({'drive_reservation_control':reservation}),flush=True)
-                ownership=unicode_ownership_regression(out/'drive unicode ownership control',args.native)
+                ownership=unicode_ownership_regression(out/'drive unicode ownership control',raw)
                 print(json.dumps({'drive_unicode_ownership_control':ownership}),flush=True)
-                stack=stacked_foreign_regression(out/'drive stacked foreign control',args.native)
+                stack=stacked_foreign_regression(out/'drive stacked foreign control',raw)
                 print(json.dumps({'drive_stacked_foreign_control':stack}),flush=True)
-                proof=timeout_cleanup_regression(out/'drive timeout control',args.native,source/'drive_fixture.py')
+                proof=timeout_cleanup_regression(out/'drive timeout control',raw,source/'drive_fixture.py')
                 print(json.dumps({'drive_timeout_cleanup_control':proof}),flush=True)
-                with owned_drive_fixture(out/'guard test drive',args.native) as fixture:
+                with owned_drive_fixture(out/'guard test drive',raw) as fixture:
                     result=run(cmd,cwd=source,env=dict(command_env,**fixture),stdout=stdout,stderr=stderr,timeout=240)
             else:
                 result=run(cmd,cwd=source,env=command_env,stdout=stdout,stderr=stderr,timeout=240)
