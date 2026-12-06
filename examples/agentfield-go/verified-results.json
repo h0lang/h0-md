@@ -32,7 +32,7 @@
       "label": "go-version",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 63708,
+      "root_pid": 8236,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -40,7 +40,7 @@
       "label": "download",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 91400,
+      "root_pid": 11632,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -48,7 +48,7 @@
       "label": "verify-modules",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 25656,
+      "root_pid": 46120,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -56,7 +56,7 @@
       "label": "native-input-control",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 92964,
+      "root_pid": 74616,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -64,7 +64,7 @@
       "label": "guard-tests",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 8148,
+      "root_pid": 86004,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -72,7 +72,7 @@
       "label": "build",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 54012,
+      "root_pid": 88880,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -80,7 +80,7 @@
       "label": "runtime",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 57876,
+      "root_pid": 8792,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -88,7 +88,7 @@
       "label": "independent-verification",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 55628,
+      "root_pid": 79020,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     }
@@ -99,7 +99,7 @@
     "job": {
       "returncode": 124,
       "timed_out": true,
-      "root_pid": 61148,
+      "root_pid": 50432,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -138,7 +138,8 @@
     6212140075,
     6212161918,
     6212184609,
-    6212223312
+    6212223312,
+    6212278192
   ],
   "current_repairs": {
     "named_capture_buffer": true,
@@ -170,8 +171,8 @@
     "main.go": "a3d6bce5b07c4e0ba246ecda7eff09c6ca092dacf49377e005b5b17a21d7f66e",
     "main_test.go": "d74df563d0afaf4b6aad235a4691d6bb70aa4d6f472a0ea8a4f352e7d2584b23",
     "native_windows.go": "7c4f34ab53b191cb28e17c140e1bb9a0a48fe23f037492c1bc0d3e2646894456",
-    "native_windows_test.go": "30201b6f5d789092922e41df3ff784e125eba927f70676b0fd782242ef94ba23",
-    "README.md": "da89c3c0d460ffc7059a24076b81068134b241b01aa3e5e96f819e84b4c1bdc2",
+    "native_windows_test.go": "870c5a6a78a2eae79eaf4b583f863b1712b7a4873e4f8f21be5652b8993331f0",
+    "README.md": "91c64c00960d1d1abb5486455f2b27cbe869c2cfd7ce78dc8026b85798ed3cf4",
     "run.py": "dca0a04cee560c0be1ba18aeb47b3f996e29ffa75b4b965b96de17c6e8d95abb",
     "test_native_input.py": "f63f4200ecf933630bb7020e58ed231f88bf9f6bcb75edf1b449da05b92fbcad",
     "verify.py": "bbc4f1559bdd796bc3b348d2b4dcca09c883995925ede728b057c5403ba82809",
@@ -183,7 +184,7 @@
     "probe_job": {
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 57324,
+      "root_pid": 25164,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -237,12 +238,30 @@
     "passed": true,
     "test_native_file_bytes": 8388608,
     "maximum_read_request_bytes": 160257,
-    "traced_Python_peak_allocation_bytes": 179102,
+    "traced_Python_peak_allocation_bytes": 179120,
     "traced_peak_limit_bytes": 2097152,
     "expected_pin_mismatch": true,
     "output_directory_created": false,
     "native_Go_or_model_calls": 0,
     "measurement_is_Python_allocations_not_OS_RSS": true
   },
-  "remap_after_resolution_before_traversal_and_again_after_verification_tested": true
+  "remap_after_resolution_before_traversal_and_again_after_verification_tested": true,
+  "POSIX_destination_replacement_control": {
+    "passed": true,
+    "filesystem": {
+      "drive": "D:",
+      "filesystem": "NTFS"
+    },
+    "APIs": [
+      "SetFileInformationByHandle/FileRenameInfoEx",
+      "NtSetInformationFile/FileRenameInformationEx"
+    ],
+    "flags": 3,
+    "unlocked_and_delete_shared_destination_replaced": true,
+    "actual_destination_bytes_and_source_disappearance_checked": true,
+    "old_delete_shared_handle_retains_original_bytes": true,
+    "verified_handle_replacement_error": 32,
+    "replacement_after_close_succeeded": true,
+    "all_filesystems_claimed": false
+  }
 }
