@@ -111,9 +111,9 @@ func TestAncestorLockBeforeExecutableOpen(t *testing.T) {
 func TestReparseAncestorRejected(t *testing.T) {
 	dir, _ := nativeFixture(t)
 	junction := filepath.Join(filepath.Dir(dir), "junction")
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 	ps := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path "+quote(junction)+" -Target "+quote(dir)+" | Out-Null")
+	cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; $parent=[System.IO.Path]::GetDirectoryName($env:H0_TEST_JUNCTION); $name=[System.IO.Path]::GetFileName($env:H0_TEST_JUNCTION); $target=[System.Management.Automation.WildcardPattern]::Escape($env:H0_TEST_TARGET); Set-Location -LiteralPath $parent; New-Item -ItemType Junction -Path . -Name $name -Target $target | Out-Null")
+	cmd.Env = append(os.Environ(), "H0_TEST_JUNCTION="+junction, "H0_TEST_TARGET="+dir)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("create disposable junction: %v: %s", err, out)
 	}
