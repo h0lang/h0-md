@@ -35,29 +35,27 @@ func (v *verifiedNative) Close() {
 	v.directories = nil
 }
 
-func lockNativeAncestors(path string) (result *verifiedNative, err error) {
+func parseNativeDrive(path string) (string, string, error) {
 	clean := filepath.Clean(path)
 	volume := filepath.VolumeName(clean)
 	if !filepath.IsAbs(path) || !strings.EqualFold(filepath.Ext(clean), ".exe") || len(volume) != 2 || volume[1] != ':' || !((volume[0] >= 'A' && volume[0] <= 'Z') || (volume[0] >= 'a' && volume[0] <= 'z')) {
-		return nil, errors.New("native path must be an absolute Windows drive path ending in .exe")
+		return "", "", errors.New("native path must be an absolute Windows drive path ending in .exe")
 	}
-	rootName, e := syscall.UTF16PtrFromString(volume + `\`)
-	if e != nil {
-		return nil, e
-	}
-	driveType, _, _ := windowsKernel32.NewProc("GetDriveTypeW").Call(uintptr(unsafe.Pointer(rootName)))
-	switch driveType {
-	case 2, 3, 5, 6: // removable, fixed, CD-ROM, RAM disk; stable local GUID resolution is still required
-	default:
-		return nil, errors.New("native path must use an available local drive; remote mappings are rejected before verification")
-	}
-	parts := strings.Split(strings.TrimPrefix(clean, volume+`\`), `\`)
-	for _, part := range parts {
+	suffix := strings.TrimPrefix(clean, volume+`\`)
+	for _, part := range strings.Split(suffix, `\`) {
 		if part == "" || strings.Contains(part, ":") || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
-			return nil, errors.New("native path contains an unsupported component")
+			return "", "", errors.New("native path contains an unsupported component")
 		}
 	}
-	return reserveAncestors(clean, volume+`\`, parts)
+	return volume, suffix, nil
+}
+
+func lockNativeAncestors(path string) (*verifiedNative, error) {
+	stable, err := resolveNativeVolumePath(path)
+	if err != nil {
+		return nil, err
+	}
+	return lockVolumeAncestors(stable)
 }
 
 func reserveAncestors(clean, root string, parts []string) (result *verifiedNative, err error) {
@@ -93,40 +91,104 @@ func reserveAncestors(clean, root string, parts []string) (result *verifiedNativ
 }
 
 var windowsKernel32 = syscall.NewLazyDLL("kernel32.dll")
-var finalPathName = windowsKernel32.NewProc("GetFinalPathNameByHandleW")
 
-func resolveStableNativePath(path string) (string, error) {
-	name, err := syscall.UTF16PtrFromString(path)
+// Namespace queries and local volume enumeration occur before any pathname traversal.
+func queryDeviceTarget(device string) (string, error) {
+	name, err := syscall.UTF16PtrFromString(device)
 	if err != nil {
 		return "", err
 	}
-	// This attribute-only handle resolves identity; stable-path locks are acquired separately.
-	h, err := syscall.CreateFile(name, 0x0080, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE|syscall.FILE_SHARE_DELETE, nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	buf := make([]uint16, 32768)
+	n, _, e := windowsKernel32.NewProc("QueryDosDeviceW").Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if n == 0 {
+		return "", fmt.Errorf("query device mapping: %w", e)
+	}
+	return syscall.UTF16ToString(buf), nil
+}
+
+func resolveNativeVolumePath(path string) (string, error) {
+	device, suffix, err := parseNativeDrive(path)
 	if err != nil {
 		return "", err
 	}
-	defer syscall.CloseHandle(h)
-	var info syscall.ByHandleFileInformation
-	if err = syscall.GetFileInformationByHandle(h, &info); err != nil {
-		return "", err
+	seen := map[string]bool{}
+	for depth := 0; depth < 32; depth++ {
+		key := strings.ToUpper(device)
+		if seen[key] {
+			return "", errors.New("cyclic native drive alias")
+		}
+		seen[key] = true
+		target, e := queryDeviceTarget(device)
+		if e != nil {
+			return "", e
+		}
+		if strings.HasPrefix(target, `\??\`) {
+			alias := strings.TrimPrefix(target, `\??\`)
+			cut := strings.Index(alias, `\`)
+			if cut < 0 {
+				return "", errors.New("unsupported native drive alias")
+			}
+			next := alias[:cut]
+			driveName := len(next) == 2 && next[1] == ':' && ((next[0] >= 'A' && next[0] <= 'Z') || (next[0] >= 'a' && next[0] <= 'z'))
+			volumeName := strings.HasPrefix(next, "Volume{") && strings.HasSuffix(next, "}")
+			if !driveName && !volumeName {
+				return "", errors.New("native alias does not name a local drive or volume")
+			}
+			suffix = nativeRelativeJoin(alias[cut+1:], suffix)
+			device = next
+			continue
+		}
+		return localVolumePath(target, suffix)
 	}
-	if info.FileAttributes&(syscall.FILE_ATTRIBUTE_REPARSE_POINT|syscall.FILE_ATTRIBUTE_DIRECTORY) != 0 {
-		return "", errors.New("native must be a regular executable")
+	return "", errors.New("native drive alias chain is too deep")
+}
+
+func nativeRelativeJoin(parts ...string) string {
+	nonempty := []string{}
+	for _, part := range parts {
+		part = strings.Trim(part, `\`)
+		if part != "" {
+			nonempty = append(nonempty, part)
+		}
 	}
-	buf := make([]uint16, 512)
+	return strings.TrimPrefix(filepath.Clean(`\`+strings.Join(nonempty, `\`)), `\`)
+}
+
+func localVolumePath(target, suffix string) (string, error) {
+	buf := make([]uint16, 1024)
+	h, _, e := windowsKernel32.NewProc("FindFirstVolumeW").Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if h == ^uintptr(0) {
+		return "", fmt.Errorf("enumerate local volumes: %w", e)
+	}
+	defer windowsKernel32.NewProc("FindVolumeClose").Call(h)
 	for {
-		n, _, e := finalPathName.Call(uintptr(h), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 1) // VOLUME_NAME_GUID
-		if n == 0 {
-			return "", fmt.Errorf("resolve stable volume path: %w", e)
+		root := syscall.UTF16ToString(buf)
+		if strings.HasPrefix(root, `\\?\Volume{`) && strings.HasSuffix(root, `\`) {
+			name := strings.TrimSuffix(strings.TrimPrefix(root, `\\?\`), `\`)
+			physical, err := queryDeviceTarget(name)
+			if err == nil && (target == physical || strings.HasPrefix(target, physical+`\`)) {
+				rootName, err := syscall.UTF16PtrFromString(root)
+				if err != nil {
+					return "", err
+				}
+				kind, _, _ := windowsKernel32.NewProc("GetDriveTypeW").Call(uintptr(unsafe.Pointer(rootName)))
+				if kind != 2 && kind != 3 && kind != 5 && kind != 6 {
+					return "", errors.New("native volume is not an available local volume")
+				}
+				extra := strings.TrimPrefix(target[len(physical):], `\`)
+				relative := nativeRelativeJoin(extra, suffix)
+				return root + relative, nil
+			}
 		}
-		if n < uintptr(len(buf)) {
-			return syscall.UTF16ToString(buf[:n]), nil
+		ok, _, nextErr := windowsKernel32.NewProc("FindNextVolumeW").Call(h, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+		if ok == 0 {
+			if nextErr != syscall.ERROR_NO_MORE_FILES {
+				return "", fmt.Errorf("enumerate next local volume: %w", nextErr)
+			}
+			break
 		}
-		if n >= 32768 {
-			return "", errors.New("stable native path is too long")
-		}
-		buf = make([]uint16, int(n)+1)
 	}
+	return "", errors.New("native mapping is not an enumerated local volume; no drive path was traversed")
 }
 
 func lockVolumeAncestors(path string) (*verifiedNative, error) {
@@ -149,16 +211,15 @@ func lockVolumeAncestors(path string) (*verifiedNative, error) {
 	return reserveAncestors(path, path[:end+2], parts)
 }
 
-func lockNative(path string) (result *verifiedNative, err error) {
-	original, err := lockNativeAncestors(path)
+func lockNative(path string) (*verifiedNative, error) {
+	stable, err := resolveNativeVolumePath(path)
 	if err != nil {
 		return nil, err
 	}
-	defer original.Close()
-	stable, err := resolveStableNativePath(original.Path)
-	if err != nil {
-		return nil, err
-	}
+	return lockResolvedNative(stable)
+}
+
+func lockResolvedNative(stable string) (result *verifiedNative, err error) {
 	v, err := lockVolumeAncestors(stable)
 	if err != nil {
 		return nil, err

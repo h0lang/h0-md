@@ -200,13 +200,31 @@ func TestDriveRemapCannotRetargetVerifiedLaunch(t *testing.T) {
 	if e != nil || original != `\??\`+dir {
 		t.Fatalf("parent-owned original mapping not established: %v %q", e, original)
 	}
-	locked, e := lockNative(drive + `\h0-md.exe`)
+	stable, e := resolveNativeVolumePath(drive + `\h0-md.exe`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	// Remap after namespace resolution but before any stable-path directory/file is opened.
+	if e = define(15, original); e != nil {
+		t.Fatal(e)
+	}
+	if e = define(9, `\??\`+other); e != nil {
+		t.Fatal(e)
+	}
+	locked, e := lockResolvedNative(stable)
 	if e != nil {
 		t.Fatal(e)
 	}
 	defer locked.Close()
 	if !strings.HasPrefix(strings.ToLower(locked.Path), `\\?\volume{`) {
 		t.Fatalf("launch path is not volume-stable: %q", locked.Path)
+	}
+	// Remap again after hashing while the verified file and all ancestors remain locked.
+	if e = define(15, `\??\`+other); e != nil {
+		t.Fatal(e)
+	}
+	if e = define(9, original); e != nil {
+		t.Fatal(e)
 	}
 	if e = define(15, original); e != nil {
 		t.Fatal(e)
