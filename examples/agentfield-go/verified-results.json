@@ -32,7 +32,7 @@
       "label": "go-version",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 11076,
+      "root_pid": 71480,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -40,7 +40,7 @@
       "label": "download",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 54460,
+      "root_pid": 73580,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -48,7 +48,7 @@
       "label": "verify-modules",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 50500,
+      "root_pid": 61620,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -56,7 +56,7 @@
       "label": "guard-tests",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 73148,
+      "root_pid": 18864,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -64,7 +64,7 @@
       "label": "build",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 10264,
+      "root_pid": 30344,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -72,7 +72,7 @@
       "label": "runtime",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 68092,
+      "root_pid": 39756,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -80,7 +80,7 @@
       "label": "independent-verification",
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 59604,
+      "root_pid": 94872,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     }
@@ -91,7 +91,7 @@
     "job": {
       "returncode": 124,
       "timed_out": true,
-      "root_pid": 9012,
+      "root_pid": 40056,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -100,6 +100,10 @@
     "cleanup": {
       "drive": "Z:",
       "exact_owned_target_or_absence_checked": true,
+      "full_mapping_stack_inspected": true,
+      "owned_entries_removed": true,
+      "foreign_entries_preserved": true,
+      "foreign_entries": 0,
       "mapping_absent_after_cleanup": true,
       "named_reservation_held_through_cleanup": true
     },
@@ -108,6 +112,10 @@
   "normal_guard_drive_cleanup": {
     "drive": "Z:",
     "exact_owned_target_or_absence_checked": true,
+    "full_mapping_stack_inspected": true,
+    "owned_entries_removed": true,
+    "foreign_entries_preserved": true,
+    "foreign_entries": 0,
     "mapping_absent_after_cleanup": true,
     "named_reservation_held_through_cleanup": true
   },
@@ -118,7 +126,8 @@
     6212050921,
     6212064069,
     6212094990,
-    6212119828
+    6212119828,
+    6212140075
   ],
   "current_repairs": {
     "named_capture_buffer": true,
@@ -131,7 +140,8 @@
     "parent_owns_drive_cleanup_outside_terminated_child_job": true,
     "real_timeout_after_child_remap_cleaned_by_parent": true,
     "global_named_reservation_held_from_allocation_through_cleanup": true,
-    "raw_target_ownership_equality_without_Unicode_casefold": true
+    "raw_target_ownership_equality_without_Unicode_casefold": true,
+    "full_stack_exact_owned_removal_preserves_foreign_entries": true
   },
   "reused_checksum_verified_Go_cache": true,
   "private_driver_only_overrides_source_and_cache_paths": true,
@@ -139,7 +149,7 @@
   "all_new_files_and_caches_on_D": true,
   "model_provider_credentials_forwarded": false,
   "source_SHA256": {
-    "drive_fixture.py": "34de9f02b4f5b0c480ce84a7829b85673b5162ab2e4c2270621d32ed9a7ab459",
+    "drive_fixture.py": "c492a1128ab5136b4df511f7f64b554be8c9bc77085fa755a78810f4815b1275",
     "go.mod": "06f21e029a6499a2d5cb06939acef9df567894208da357406682454b39a2101d",
     "go.sum": "bcbb8301c52bf2a5fe2c3a25f8fef0d44032d588a290056ff5d2fbc0499f4576",
     "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
@@ -147,8 +157,8 @@
     "main_test.go": "d74df563d0afaf4b6aad235a4691d6bb70aa4d6f472a0ea8a4f352e7d2584b23",
     "native_windows.go": "207613d5a34719a1dbf25a30ef3095b69b66e4e4562d47d46e250ba0bc7a2909",
     "native_windows_test.go": "dbd595f5f73879ffeb4b12e093845752d344a9e3e51a32ac54bfea6337da306a",
-    "README.md": "f23e7baa3de528398c8ae0b8dbaad1bf222bf146a7f5e452ac94e14a1cec7d76",
-    "run.py": "567ea7332ba3090b23994c61dbac6f654e2f0d5232fa6204c164264348c887de",
+    "README.md": "c009942e89f2430ff0b8dc03947ef59105be030847ae96a08f2608771440fb3c",
+    "run.py": "25b2c0299644d57662570a53f246ff177cf142b704d757e814fe8a521686a1fc",
     "verify.py": "bbc4f1559bdd796bc3b348d2b4dcca09c883995925ede728b057c5403ba82809",
     "winjob.py": "b33de2ba774e727846941a70542921dcd4ef1b110df91fad313568d7df059166"
   },
@@ -158,7 +168,7 @@
     "probe_job": {
       "returncode": 0,
       "timed_out": false,
-      "root_pid": 12324,
+      "root_pid": 66120,
       "assigned_before_resume": true,
       "active_processes_after_cleanup": 0
     },
@@ -168,12 +178,20 @@
       {
         "drive": "Z:",
         "exact_owned_target_or_absence_checked": true,
+        "full_mapping_stack_inspected": true,
+        "owned_entries_removed": true,
+        "foreign_entries_preserved": true,
+        "foreign_entries": 0,
         "mapping_absent_after_cleanup": true,
         "named_reservation_held_through_cleanup": true
       },
       {
         "drive": "Z:",
         "exact_owned_target_or_absence_checked": true,
+        "full_mapping_stack_inspected": true,
+        "owned_entries_removed": true,
+        "foreign_entries_preserved": true,
+        "foreign_entries": 0,
         "mapping_absent_after_cleanup": true,
         "named_reservation_held_through_cleanup": true
       }
@@ -185,8 +203,17 @@
   "drive_unicode_ownership_control": {
     "passed": true,
     "distinct_Windows_directories_with_equal_Unicode_casefold": true,
-    "fixture_rejected_and_preserved_non_owned_raw_target": true,
+    "fixture_preserved_non_owned_raw_target": true,
     "outer_control_removed_only_its_exact_simulated_foreign_target": true,
+    "mapping_absent_after_final_cleanup": true,
+    "native_or_model_calls": 0
+  },
+  "drive_stacked_foreign_control": {
+    "passed": true,
+    "foreign_entry_stacked_above_owned_entry": true,
+    "fixture_owned_entry_removed_below_foreign_current_mapping": true,
+    "foreign_current_mapping_preserved": true,
+    "removing_foreign_control_entry_exposed_no_stale_fixture": true,
     "mapping_absent_after_final_cleanup": true,
     "native_or_model_calls": 0
   }

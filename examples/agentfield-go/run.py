@@ -9,7 +9,7 @@ import shutil
 import sys
 
 from winjob import run
-from drive_fixture import owned_drive_fixture, timeout_cleanup_regression, reservation_regression, unicode_ownership_regression
+from drive_fixture import owned_drive_fixture, timeout_cleanup_regression, reservation_regression, unicode_ownership_regression, stacked_foreign_regression
 
 def main():
     ap=argparse.ArgumentParser()
@@ -52,6 +52,8 @@ def main():
                 print(json.dumps({'drive_reservation_control':reservation}),flush=True)
                 ownership=unicode_ownership_regression(out/'drive unicode ownership control',args.native)
                 print(json.dumps({'drive_unicode_ownership_control':ownership}),flush=True)
+                stack=stacked_foreign_regression(out/'drive stacked foreign control',args.native)
+                print(json.dumps({'drive_stacked_foreign_control':stack}),flush=True)
                 proof=timeout_cleanup_regression(out/'drive timeout control',args.native,source/'drive_fixture.py')
                 print(json.dumps({'drive_timeout_cleanup_control':proof}),flush=True)
                 with owned_drive_fixture(out/'guard test drive',args.native) as fixture:

@@ -52,14 +52,19 @@ def drive_reservation():
         finally:
             kernel.CloseHandle(handle)
 
-def query(drive):
+def query_targets(drive):
     buf=ctypes.create_unicode_buffer(32768)
-    if kernel.QueryDosDeviceW(drive,buf,len(buf)):
-        return buf.value
+    count=kernel.QueryDosDeviceW(drive,buf,len(buf))
+    if count:
+        return [target for target in buf[:count].split('\0') if target]
     error=ctypes.get_last_error()
     if error==2:
-        return None
+        return []
     raise ctypes.WinError(error)
+
+def query(drive):
+    targets=query_targets(drive)
+    return targets[0] if targets else None
 
 def define(flags,drive,target):
     if not kernel.DefineDosDeviceW(flags,drive,target):
@@ -69,15 +74,21 @@ def raw(path):
     return '\\??\\'+str(path)
 
 def cleanup(drive,original,replacement):
-    current=query(drive)
-    if current is not None:
-        allowed={raw(original),raw(replacement)}
-        if current not in allowed:
-            raise RuntimeError('Test mapping changed outside owned fixtures; left untouched')
-        define(15,drive,current) # exact raw-target removal, no broadcast
-    if query(drive) is not None:
-        raise RuntimeError('Another mapping is present after owned cleanup; left untouched')
-    return {'drive':drive,'exact_owned_target_or_absence_checked':True,'mapping_absent_after_cleanup':True}
+    allowed={raw(original),raw(replacement)}
+    before=query_targets(drive)
+    foreign=[target for target in before if target not in allowed]
+    for target in before:
+        if target in allowed and target in query_targets(drive):
+            define(15,drive,target) # remove the exact owned entry even below a foreign current target
+    after=query_targets(drive)
+    if any(target in allowed for target in after):
+        raise RuntimeError('Owned entries remain in the drive mapping stack')
+    if [target for target in after if target not in allowed]!=foreign:
+        raise RuntimeError('Foreign mapping stack changed during cleanup; no further removal attempted')
+    return {'drive':drive,'exact_owned_target_or_absence_checked':True,
+            'full_mapping_stack_inspected':True,'owned_entries_removed':True,
+            'foreign_entries_preserved':True,'foreign_entries':len(foreign),
+            'mapping_absent_after_cleanup':not after}
 
 @contextmanager
 def owned_drive_fixture(directory,native):
@@ -152,26 +163,21 @@ def reservation_regression(directory,native,child_script):
 def unicode_ownership_regression(directory,native):
     directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=False)
     foreign=directory/'Strasse'/'original';foreign.mkdir(parents=True)
-    drive=None;rejected=False;preserved=False
+    drive=None;preserved=False
     # Keep unrelated cooperating fixtures out while this test simulates an outside remap.
     with drive_reservation():
         try:
-            try:
-                with owned_drive_fixture(directory/'Straße',native) as fixture:
-                    drive=fixture['H0_TEST_DRIVE'];original=fixture['H0_TEST_ORIGINAL']
-                    if raw(original)==raw(foreign) or raw(original).casefold()!=raw(foreign).casefold():
-                        raise ValueError('Unicode collision precondition not established')
-                    if os.path.samefile(original,foreign):
-                        raise ValueError('The two Windows fixture directories are not distinct')
-                    current=query(drive)
-                    if current!=raw(original):
-                        raise ValueError('Owned original target not established')
-                    define(15,drive,current)
-                    define(9,drive,raw(foreign))
-            except RuntimeError as error:
-                if str(error)!='Test mapping changed outside owned fixtures; left untouched':
-                    raise
-                rejected=True
+            with owned_drive_fixture(directory/'Straße',native) as fixture:
+                drive=fixture['H0_TEST_DRIVE'];original=fixture['H0_TEST_ORIGINAL']
+                if raw(original)==raw(foreign) or raw(original).casefold()!=raw(foreign).casefold():
+                    raise ValueError('Unicode collision precondition not established')
+                if os.path.samefile(original,foreign):
+                    raise ValueError('The two Windows fixture directories are not distinct')
+                current=query(drive)
+                if current!=raw(original):
+                    raise ValueError('Owned original target not established')
+                define(15,drive,current)
+                define(9,drive,raw(foreign))
             if drive is None or query(drive)!=raw(foreign):
                 raise RuntimeError('Fixture cleanup removed the distinct Unicode target')
             preserved=True
@@ -185,11 +191,46 @@ def unicode_ownership_regression(directory,native):
                     define(15,drive,current)
                 if query(drive) is not None:
                     raise RuntimeError('Unicode-control mapping remained after exact cleanup')
-    if not rejected or not preserved:
-        raise RuntimeError('Unicode ownership rejection was not observed')
+    if not preserved:
+        raise RuntimeError('Unicode target preservation was not observed')
     proof={'passed':True,'distinct_Windows_directories_with_equal_Unicode_casefold':True,
-           'fixture_rejected_and_preserved_non_owned_raw_target':True,
+           'fixture_preserved_non_owned_raw_target':True,
            'outer_control_removed_only_its_exact_simulated_foreign_target':True,
+           'mapping_absent_after_final_cleanup':True,'native_or_model_calls':0}
+    (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+    return proof
+
+def stacked_foreign_regression(directory,native):
+    directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=False)
+    foreign=directory/'foreign';foreign.mkdir()
+    drive=None;owned=set();preserved=False;removed=False
+    with drive_reservation():
+        try:
+            with owned_drive_fixture(directory/'owned',native) as fixture:
+                drive=fixture['H0_TEST_DRIVE']
+                original=raw(fixture['H0_TEST_ORIGINAL'])
+                owned={original,raw(fixture['H0_TEST_REPLACEMENT']),raw(foreign)}
+                define(9,drive,raw(foreign)) # stack without removing the owned original first
+                stack=query_targets(drive)
+                if not stack or stack[0]!=raw(foreign) or original not in stack[1:]:
+                    raise RuntimeError('Foreign-over-owned mapping stack not established')
+            if query_targets(drive)!=[raw(foreign)]:
+                raise RuntimeError('Owned entry remained below foreign mapping or foreign entry changed')
+            preserved=True
+            define(15,drive,raw(foreign))
+            if query_targets(drive):
+                raise RuntimeError('Removing foreign control entry exposed a stale fixture mapping')
+            removed=True
+        finally:
+            if drive is not None:
+                for target in query_targets(drive):
+                    if target in owned and target in query_targets(drive):
+                        define(15,drive,target)
+                if query_targets(drive):
+                    raise RuntimeError('Unexpected external mapping left untouched after stack control')
+    proof={'passed':preserved and removed,'foreign_entry_stacked_above_owned_entry':True,
+           'fixture_owned_entry_removed_below_foreign_current_mapping':True,
+           'foreign_current_mapping_preserved':True,'removing_foreign_control_entry_exposed_no_stale_fixture':True,
            'mapping_absent_after_final_cleanup':True,'native_or_model_calls':0}
     (directory/'verification.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     return proof
