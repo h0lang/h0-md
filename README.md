@@ -44,6 +44,10 @@ h0-md release.md > release.html
 
 The generated file begins with `<h1>Release notes</h1>`. Open it in a browser or pass it to the next step of your build.
 
+## AgentField Go skill example
+
+The [pinned AgentField Go SDK example](examples/agentfield-go/README.md) registers H0 Markdown as a deterministic skill. Its Windows recording checks eight native renders through SDK execution and loopback HTTP, plus five pre-launch validation outcomes, with no model calls. Source, lockfiles, a runner and an independent verifier are included; control-plane deployment is outside the recording.
+
 ## Build & Run (Zero External Dependencies)
 
 ```sh
